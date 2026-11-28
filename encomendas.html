@@ -16,6 +16,9 @@
   .enc { background:var(--cartao); border:1px solid var(--linha); border-left:4px solid var(--laranja); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; }
   .enc.entregue, .enc.cancelada { opacity:.6; border-left-color:var(--linha); }
   .enc .topo { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .enc .entrega { margin:-12px -14px 2px; padding:8px 14px; border-radius:11px 11px 0 0; background:#fde9d9; color:#8a3a00; font-weight:800; font-size:19px; }
+  .enc .entrega.hoje { background:var(--laranja); color:#fff; }
+  .enc .entrega.passou { background:#fde2e0; color:#b3261e; }
   .enc .hora { font-weight:700; font-size:18px; white-space:nowrap; }
   .enc .pedido { font-size:17px; white-space:pre-wrap; }
   .enc .acoes { display:flex; gap:6px; flex-wrap:wrap; }
@@ -235,6 +238,12 @@ async function mostrar() {
   }
 }
 
+// Data de entrega bem visível no topo de cada encomenda (Daiane, 28/11/2026).
+function quando(iso) {
+  const [a, m, d] = hoje().split("-").map(Number), amanha = new Date(a, m - 1, d + 1);
+  const am = `${amanha.getFullYear()}-${String(amanha.getMonth() + 1).padStart(2, "0")}-${String(amanha.getDate()).padStart(2, "0")}`;
+  return iso === hoje() ? "HOJE, " : iso === am ? "AMANHÃ, " : "";
+}
 function cartao(e) {
   const div = document.createElement("div");
   div.className = `enc ${e.status}`;
@@ -242,8 +251,8 @@ function cartao(e) {
   const pagamento = e.valor ? (falta > 0 ? `Total ${reais(e.valor)} · sinal ${reais(e.sinal)} · <b>falta ${reais(falta)}</b>` : `Total ${reais(e.valor)} · <b>pago</b>`) : "";
   const conf = e.conferencias.map((c) => `${c.momento === "vespera" ? "véspera" : "abertura"} por ${esc(c.registradoPor)} às ${esc(c.hora)}`).join(" · ");
   div.innerHTML = `
-    <div class="topo"><span><b>${esc(e.cliente)}</b>${e.telefone ? ` <a class="suave" href="tel:${esc(e.telefone)}">${esc(e.telefone)}</a>` : ""}</span>
-      <span class="hora">${esc(e.horaEntrega || "")}</span></div>
+    <div class="entrega${e.dataEntrega === hoje() ? " hoje" : e.dataEntrega < hoje() ? " passou" : ""}">📅 ${quando(e.dataEntrega)}${diaSemana(e.dataEntrega).toLowerCase()}, ${dataBR(e.dataEntrega).slice(0, 5)}${e.horaEntrega ? ` · ${esc(e.horaEntrega)}` : ""}</div>
+    <div class="topo"><span><b>${esc(e.cliente)}</b>${e.telefone ? ` <a class="suave" href="tel:${esc(e.telefone)}">${esc(e.telefone)}</a>` : ""}</span></div>
     ${e.horaAntes ? `<div class="suave" style="font-size:13px">Horário mudado de ${esc(e.horaAntes)} para ${esc(e.horaEntrega)} por ${esc(e.horaPor)}</div>` : ""}
     <div class="pedido">${itensEmHtml(e)}</div>
     <div><span class="selo ${e.status === "entregue" ? "ok" : e.status === "cancelada" ? "pendente" : e.status === "anotada" ? "pendente" : e.status}" style="margin-left:0">${ROTULO[e.status]}${e.statusPor ? ` · ${esc(e.statusPor)}` : ""}</span>
