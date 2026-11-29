@@ -75,4 +75,9 @@ export const pode = {
   lancarCaixa: (u) => ["dona", "lider"].includes(u?.papel) || (u?.papel !== "gestor" && ["Caixa", "Balcão"].includes(u?.setor)),
   verConsumo: (u) => ["dona", "gestor", "lider"].includes(u?.papel) || u?.setor === "Caixa",
   registrarConsumo: (u) => ["dona", "lider"].includes(u?.papel) || u?.setor === "Caixa",
+  // Clientes (CRM, 29/11/2026): toda a equipe cadastra no balcão; só a Daiane vê a lista e os relatórios e muda a etapa.
+  // O Fábio vê a lista e os relatórios, sem mexer.
+  cadastrarCliente: (u) => !!u && u.papel !== "gestor",
+  verClientes: (u) => ["dona", "gestor"].includes(u?.papel),
+  gerirClientes: (u) => u?.papel === "dona",
 };

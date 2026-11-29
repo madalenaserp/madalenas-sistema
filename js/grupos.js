@@ -18,6 +18,7 @@ export const GRUPOS = {
     { titulo: "Balcão", link: "balcao.html" },
     { titulo: "Encomendas", link: "encomendas.html" },
     { titulo: "Empresas", link: "notas.html", mostrar: (u) => pode.notasEmpresas(u) },
+    { titulo: "Clientes", link: "clientes.html" },
   ] },
   estoque: { titulo: "Estoque e perdas", abas: [
     { titulo: "Perdas e sobras", link: "perdas.html" },

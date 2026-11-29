@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madalena's · Clientes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Amaranth:ital,wght@1,700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#2c180e">
+<link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone-apple.png"><meta name="apple-mobile-web-app-title" content="Madalena's"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  [hidden] { display:none !important; }
+  .rot { font-size:14px; color:var(--suave); display:block; margin:10px 0 4px; }
+  .cartao input, .cartao select, .folha input, .folha select { font-size:17px; padding:10px; border:1px solid var(--linha); border-radius:10px; background:#fff; width:100%; box-sizing:border-box; font-family:inherit; }
+  .botoes { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .botoes.tres { grid-template-columns:1fr 1fr 1fr; }
+  .botoes button { padding:12px 6px; border-radius:10px; border:1px solid var(--linha); background:#fff; font-size:15px; cursor:pointer; }
+  .botoes button[aria-pressed="true"] { background:var(--laranja); color:#fff; border-color:var(--laranja); font-weight:600; }
+  .duas { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .erro { color:var(--alerta); font-size:14px; margin:6px 0 0; min-height:1em; }
+  .achou { background:#e3f2e6; border:1px solid #b9dcc0; border-radius:10px; padding:10px 12px; margin-top:8px; }
+  .achou button { margin-top:8px; }
+  details.mais summary { cursor:pointer; padding:10px 0 0; color:var(--marca); font-weight:600; }
+  .abas { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .abas button { padding:10px 6px; border-radius:10px; border:1px solid var(--linha); background:var(--cartao); font-size:15px; cursor:pointer; }
+  .abas button[aria-pressed="true"] { background:var(--marca); color:#fff; border-color:var(--marca); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chips button { padding:6px 12px; border-radius:999px; border:1px solid var(--linha); background:#fff; font-size:14px; cursor:pointer; }
+  .chips button[aria-pressed="true"] { background:var(--tinta); color:#fff; border-color:var(--tinta); }
+  .cli { background:var(--cartao); border:1px solid var(--linha); border-left:4px solid var(--laranja); border-radius:12px; padding:10px 14px; cursor:pointer; display:block; width:100%; text-align:left; font-size:16px; color:var(--tinta); }
+  .cli.desativado { opacity:.55; border-left-color:var(--linha); }
+  .etapa { display:inline-block; font-size:13px; border-radius:999px; padding:2px 8px; margin-left:6px; font-weight:600; }
+  .etapa.novo { background:#e8eef7; color:#2c4a7a; }
+  .etapa.voltou { background:#fff1e3; color:#a3500f; }
+  .etapa.fiel { background:#e3f2e6; color:var(--ok); }
+  .etapa.sumido { background:#fbe3e1; color:var(--alerta); }
+  .mes { border-top:1px solid var(--linha); padding:10px 0; }
+  .mes:first-child { border-top:none; }
+  .barra { height:10px; background:var(--laranja); border-radius:6px; min-width:4px; }
+  .linha-barra { display:grid; grid-template-columns:120px 1fr 28px; gap:8px; align-items:center; font-size:14px; margin-top:4px; }
+  .fundo-folha { position:fixed; inset:0; background:#0006; display:flex; align-items:flex-end; justify-content:center; z-index:10; }
+  .folha { background:var(--cartao); width:100%; max-width:640px; border-radius:16px 16px 0 0; padding:16px 16px calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:6px; max-height:92vh; overflow-y:auto; }
+  .folha h2 { margin:0; font-size:19px; }
+  .folha .acoes { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .folha .acoes button, .folha .acoes a { font-size:14px; padding:8px 12px; border-radius:8px; border:1px solid var(--linha); background:#fff; cursor:pointer; color:var(--tinta); text-decoration:none; }
+  .folha .acoes .verde { background:#25d366; border-color:#25d366; color:#fff; font-weight:600; }
+  .dado { font-size:15px; margin:2px 0; }
+  .ok-msg { display:block; white-space:normal; margin:8px 0 0; font-size:16px; }
+</style>
+<script src="https://browser.sentry-cdn.com/11.1.0/bundle.min.js" crossorigin="anonymous"></script>
+<script src="js/sentry.js"></script>
+</head>
+<body>
+<header><div data-logo="pequeno"></div><h1>Clientes</h1><a href="turno.html">Voltar</a></header>
+<main>
+  <div id="teste"></div>
+  <button class="botao principal" id="abrir-rapido" type="button" hidden>+ Cliente novo</button>
+
+  <!-- Cadastro rápido no balcão (toda a equipe). Só 4 coisas; o resto é opcional. -->
+  <form class="cartao" id="rapido" hidden autocomplete="off">
+    <h2>Cliente novo</h2>
+    <p class="suave" style="margin:0">Rapidinho, sem atrasar o atendimento.</p>
+    <label class="rot" for="c-tel">WhatsApp</label>
+    <input id="c-tel" inputmode="tel" placeholder="(21) 9…">
+    <div id="c-achou"></div>
+    <div id="c-resto">
+      <label class="rot" for="c-nome">Primeiro nome</label>
+      <input id="c-nome" placeholder="Ex.: Ana" autocapitalize="words">
+      <span class="rot">Como conheceu a loja?</span>
+      <div class="botoes" id="c-origem"></div>
+      <input id="c-indicou" placeholder="Quem indicou? (opcional)" hidden style="margin-top:6px">
+      <input id="c-outro" placeholder="De onde? (opcional)" hidden style="margin-top:6px">
+      <span class="rot">Aceita receber novidades pelo WhatsApp?</span>
+      <div class="botoes" id="c-aceita"><button type="button" data-v="sim" aria-pressed="false">Sim</button><button type="button" data-v="nao" aria-pressed="false">Não</button></div>
+      <details class="mais" id="c-mais"><summary>+ Completar agora (opcional)</summary><div id="c-extra"></div></details>
+      <p class="erro" id="c-erro"></p>
+      <button class="botao principal" type="submit" id="c-salvar">Salvar cliente</button>
+    </div>
+    <div id="c-ok"></div>
+  </form>
+
+  <!-- Daiane (e Fábio, só vendo): lista, novos por mês e aniversariantes. -->
+  <div id="gestao" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div class="abas" id="abas">
+      <button type="button" aria-pressed="true" data-aba="lista">Clientes</button>
+      <button type="button" aria-pressed="false" data-aba="mes">Novos por mês</button>
+      <button type="button" aria-pressed="false" data-aba="aniver">🎂 Aniversários</button>
+      <button type="button" aria-pressed="false" data-aba="semcad">Das encomendas</button>
+    </div>
+    <div class="cartao" id="painel"><p class="suave">Carregando…</p></div>
+  </div>
+</main>
+<div class="fundo-folha" id="fundo" hidden><div class="folha" id="folha"></div></div>
+
+<script type="module" src="js/marca.js"></script>
+<script type="module">
+import { exigirUsuario, hoje, dataBR } from "./js/sessao.js";
+import { pode } from "./js/equipe.js";
+import { modoTeste, acrescentar, ler, listarEntre, criarComId } from "./js/db.js";
+
+const eu = await exigirUsuario();
+if (modoTeste) document.getElementById("teste").innerHTML = `<div class="aviso">Modo teste: os dados ficam só neste aparelho.</div>`;
+
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ORIGENS = ["Instagram", "Google", "Indicação", "Passou na frente", "Outro"];
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const ETAPAS = { novo: "Novo", voltou: "Voltou", fiel: "Fiel", sumido: "Sumido" };
+const DIAS_SUMIDO = 60;
+const CAMPOS = ["nome", "origem", "indicadoPor", "origemOutro", "aceitaMensagens", "aniversario", "bairro", "empresa", "responsavel", "obs"];
+
+// WhatsApp só com números, com DDD (sem DDD, entende 21). Ex.: "(21) 98765-4321" vira "21987654321".
+function numeroZap(t) {
+  let d = String(t || "").replace(/\D/g, "");
+  if (d.length >= 12 && d.startsWith("55")) d = d.slice(2);
+  if (d.length >= 11 && d.startsWith("0")) d = d.slice(1);
+  if (d.length === 8 || d.length === 9) d = "21" + d;
+  return /^\d{10,11}$/.test(d) ? d : null;
+}
+const zapBonito = (d) => d ? `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}` : "";
+const linkZap = (d, texto) => `https://wa.me/55${d}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
+const aniverBR = (a) => a ? `${a.slice(3, 5)}/${a.slice(0, 2)}` : ""; // guardado "MM-DD"
+const quem = () => ({ registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() });
+function somarDias(iso, n) {
+  const [a, m, d] = iso.split("-").map(Number); const x = new Date(a, m - 1, d + n);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+function grupoBotoes(el, valores, aoEscolher) {
+  el.innerHTML = valores.map((v) => `<button type="button" data-v="${esc(v)}" aria-pressed="false">${esc(v)}</button>`).join("");
+  el.onclick = (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    aoEscolher(b.dataset.v);
+  };
+  return (v) => el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v));
+}
+// Campos opcionais (os mesmos no cadastro rápido e na ficha).
+function camposExtras(pre = {}) {
+  const [mm, dd] = pre.aniversario ? pre.aniversario.split("-") : ["", ""];
+  return `
+    <span class="rot">Aniversário (dia e mês)</span>
+    <div class="duas"><select data-x="dia"><option value="">Dia</option>${Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")).map((d) => `<option ${d === dd ? "selected" : ""}>${d}</option>`).join("")}</select>
+      <select data-x="mes"><option value="">Mês</option>${MESES.map((m, i) => { const v = String(i + 1).padStart(2, "0"); return `<option value="${v}" ${v === mm ? "selected" : ""}>${m}</option>`; }).join("")}</select></div>
+    <label class="rot">Bairro</label><input data-x="bairro" list="bairros" placeholder="Ex.: Porto da Pedra" value="${esc(pre.bairro)}">
+    <datalist id="bairros"><option>Porto da Pedra</option><option>Paraíso</option><option>Centro</option><option>Neves</option><option>Mutondo</option><option>Brasilândia</option><option>Rocha</option></datalist>
+    <label class="rot">Empresa (se for cliente empresa)</label><input data-x="empresa" placeholder="Nome da empresa" value="${esc(pre.empresa)}">
+    <input data-x="responsavel" placeholder="Quem fala pela empresa (opcional)" value="${esc(pre.responsavel)}" style="margin-top:6px">
+    <label class="rot">Observação</label><input data-x="obs" placeholder="Ex.: gosta de pão de sal quentinho" value="${esc(pre.obs)}">`;
+}
+function lerExtras(raiz) {
+  const v = (k) => raiz.querySelector(`[data-x="${k}"]`)?.value.trim() || "";
+  const dia = v("dia"), mes = v("mes");
+  return { aniversario: dia && mes ? `${mes}-${dia}` : "", aniversarioIncompleto: !!(dia || mes) && !(dia && mes), bairro: v("bairro"), empresa: v("empresa"), responsavel: v("responsavel"), obs: v("obs") };
+}
+
+/* ---------- Cadastro rápido (toda a equipe, menos o Fábio) ---------- */
+if (pode.cadastrarCliente(eu)) {
+  const f = document.getElementById("rapido");
+  f.hidden = false;
+  let origem = null, aceita = null, achado = null;
+  const tel = f.querySelector("#c-tel"), nome = f.querySelector("#c-nome"), erro = f.querySelector("#c-erro");
+  const marcarOrigem = grupoBotoes(f.querySelector("#c-origem"), ORIGENS, (v) => {
+    origem = v; f.querySelector("#c-indicou").hidden = v !== "Indicação"; f.querySelector("#c-outro").hidden = v !== "Outro";
+  });
+  const caixaAceita = f.querySelector("#c-aceita");
+  caixaAceita.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; aceita = b.dataset.v === "sim"; caixaAceita.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); };
+  f.querySelector("#c-extra").innerHTML = camposExtras();
+
+  // Ao digitar o WhatsApp, confere se a pessoa já é cliente (para não cadastrar duas vezes).
+  let ultimoConferido = "";
+  async function conferir() {
+    const d = numeroZap(tel.value);
+    const caixa = f.querySelector("#c-achou");
+    if (!d) { achado = null; caixa.innerHTML = ""; f.querySelector("#c-resto").hidden = false; ultimoConferido = ""; return; }
+    if (d === ultimoConferido) return;
+    ultimoConferido = d;
+    let c = null;
+    try { c = await ler("clientes", d); } catch { return; } // sem internet: deixa cadastrar; o servidor recusa se já existir
+    if (d !== numeroZap(tel.value)) return;
+    achado = c;
+    if (!c) { caixa.innerHTML = ""; f.querySelector("#c-resto").hidden = false; return; }
+    f.querySelector("#c-resto").hidden = true;
+    caixa.innerHTML = `<div class="achou"><b>✓ Já é cliente: ${esc(c.nome)}</b><br><span class="suave">Cadastrado em ${dataBR(c.primeiroContato)}${c.origem ? ` · conheceu por ${esc(c.origem)}` : ""}</span>
+      <button type="button" class="botao principal" id="c-veio">Veio de novo hoje</button>
+      <button type="button" class="botao" id="c-limpar" style="text-align:center;margin-top:6px">Outro cliente</button></div>`;
+    caixa.querySelector("#c-veio").onclick = async (ev) => {
+      ev.target.disabled = true;
+      try {
+        await acrescentar("clientes", { tipo: "visita", refId: d, dia: hoje(), ...quem() });
+        limpar(`✓ Visita de ${c.nome} registrada.`);
+      } catch { ev.target.disabled = false; caixa.insertAdjacentHTML("beforeend", `<p class="erro">Não consegui salvar. Verifique a internet.</p>`); }
+    };
+    caixa.querySelector("#c-limpar").onclick = () => limpar("");
+  }
+  tel.addEventListener("input", () => { clearTimeout(tel._t); tel._t = setTimeout(conferir, 350); });
+  tel.addEventListener("blur", conferir);
+
+  function limpar(msg) {
+    f.reset(); origem = null; aceita = null; achado = null; ultimoConferido = "";
+    marcarOrigem(null); caixaAceita.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    f.querySelector("#c-indicou").hidden = f.querySelector("#c-outro").hidden = true;
+    f.querySelector("#c-extra").innerHTML = camposExtras(); f.querySelector("#c-mais").open = false;
+    f.querySelector("#c-achou").innerHTML = ""; f.querySelector("#c-resto").hidden = false; erro.textContent = "";
+    f.querySelector("#c-ok").innerHTML = msg ? `<p class="selo ok ok-msg">${esc(msg)}</p>` : "";
+    if (msg) setTimeout(() => { f.querySelector("#c-ok").innerHTML = ""; }, 6000);
+    if (pode.verClientes(eu)) carregar().then(desenhar);
+  }
+  // Atalho vindo da aba "Das encomendas": já preenche nome e WhatsApp.
+  window.preencherCadastro = (n, d) => { f.hidden = false; limpar(""); tel.value = zapBonito(d); nome.value = n; f.scrollIntoView({ behavior: "smooth" }); conferir(); };
+
+  f.onsubmit = async (ev) => {
+    ev.preventDefault(); erro.textContent = "";
+    const d = numeroZap(tel.value);
+    const primeiro = nome.value.trim();
+    if (!d) return (erro.textContent = "Coloque o WhatsApp com DDD (ex.: 21 98765-4321).");
+    if (achado) return;
+    if (!primeiro) return (erro.textContent = "Escreva o primeiro nome.");
+    if (!origem) return (erro.textContent = "Toque em como a pessoa conheceu a loja.");
+    if (aceita === null) return (erro.textContent = "Toque em Sim ou Não (aceita receber novidades).");
+    const x = lerExtras(f);
+    if (x.aniversarioIncompleto) return (erro.textContent = "No aniversário, escolha o dia e o mês (ou deixe os dois vazios).");
+    delete x.aniversarioIncompleto;
+    const botao = f.querySelector("#c-salvar"); botao.disabled = true;
+    try {
+      if (await ler("clientes", d).catch(() => null)) { botao.disabled = false; ultimoConferido = ""; return conferir(); }
+      await criarComId("clientes", d, {
+        tipo: "cadastro", whatsapp: d, nome: primeiro, origem,
+        indicadoPor: origem === "Indicação" ? f.querySelector("#c-indicou").value.trim() : "",
+        origemOutro: origem === "Outro" ? f.querySelector("#c-outro").value.trim() : "",
+        aceitaMensagens: aceita, ...x, primeiroContato: hoje(), ...quem(),
+      });
+      limpar(`✓ ${primeiro} cadastrado(a). Obrigado!`);
+    } catch {
+      erro.textContent = "Não consegui salvar. Verifique a internet e tente de novo. (Se o WhatsApp já for de um cliente, ele aparece em cima.)";
+      ultimoConferido = ""; conferir();
+    }
+    botao.disabled = false;
+  };
+}
+
+/* ---------- Daiane e Fábio: lista, novos por mês, aniversários ---------- */
+const gerir = pode.gerirClientes(eu);
+let clientes = [], semCadastro = [], aba = "lista", filtro = "todos", busca = "";
+
+// Junta o cadastro de cada cliente com o que veio depois (nada se altera nem se apaga):
+// edições da ficha, visitas, etapa marcada pela Daiane, desativar/reativar. E as encomendas pelo WhatsApp.
+async function carregar() {
+  const [regs, encs] = await Promise.all([
+    listarEntre("clientes", "criadoEm", "0", "9"),
+    listarEntre("encomendas", "dataEntrega", "2026-01-01", somarDias(hoje(), 400)).catch(() => []),
+  ]);
+  const ev = regs.filter((r) => r.tipo !== "cadastro").sort((a, b) => (a.criadoEm || "").localeCompare(b.criadoEm || ""));
+  // Encomendas por WhatsApp (sem as canceladas).
+  const statusEnc = {};
+  for (const r of encs.filter((r) => r.tipo === "status").sort((a, b) => (a.criadoEm || "").localeCompare(b.criadoEm || ""))) statusEnc[r.refId] = r.para;
+  const porZap = {};
+  for (const e of encs.filter((r) => r.tipo === "encomenda" && statusEnc[r.id] !== "cancelada")) {
+    const d = numeroZap(e.telefone); if (!d) continue;
+    (porZap[d] ||= []).push(e);
+  }
+  const h = hoje();
+  clientes = regs.filter((r) => r.tipo === "cadastro").map((c) => {
+    const meus = ev.filter((r) => r.refId === c.id);
+    const atual = { ...c };
+    for (const e of meus.filter((r) => r.tipo === "edicao")) for (const k of CAMPOS) if (k in e) atual[k] = e[k];
+    const visitas = meus.filter((r) => r.tipo === "visita");
+    const encomendas = (porZap[c.id] || []).sort((a, b) => b.dataEntrega.localeCompare(a.dataEntrega));
+    // Dias em que a pessoa apareceu: cadastro, visitas e encomendas (até hoje).
+    const dias = new Set([c.primeiroContato, ...visitas.map((v) => v.dia), ...encomendas.map((e) => e.dataEntrega).filter((d) => d <= h)]);
+    const ultimaVez = [...dias].sort().at(-1);
+    let auto = dias.size >= 4 ? "fiel" : dias.size >= 2 ? "voltou" : "novo";
+    if (ultimaVez < somarDias(h, -DIAS_SUMIDO)) auto = "sumido";
+    // Etapa marcada pela Daiane vale até a pessoa aparecer de novo depois dela.
+    const marcada = meus.filter((r) => r.tipo === "etapa").at(-1);
+    const vale = marcada && marcada.para !== "auto" && (marcada.dia || marcada.criadoEm.slice(0, 10)) >= ultimaVez;
+    const status = meus.filter((r) => r.tipo === "status").at(-1);
+    return { ...atual, id: c.id, visitas, encomendas, dias: dias.size, ultimaVez, etapa: vale ? marcada.para : auto, etapaMarcada: vale ? marcada : null,
+      ativo: status?.para !== "desativado", statusReg: status, historico: meus };
+  }).sort((a, b) => (b.criadoEm || "").localeCompare(a.criadoEm || ""));
+  // Quem fez encomenda e ainda não tem cadastro.
+  const cadastrados = new Set(clientes.map((c) => c.id));
+  semCadastro = Object.entries(porZap).filter(([d]) => !cadastrados.has(d))
+    .map(([d, lista]) => ({ zap: d, nome: lista[0].cliente, qtd: lista.length, ultima: lista.map((e) => e.dataEntrega).sort().at(-1) }))
+    .sort((a, b) => b.ultima.localeCompare(a.ultima));
+}
+
+const selo = (c) => `<span class="etapa ${c.etapa}">${ETAPAS[c.etapa]}</span>`;
+const sem = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+function desenhar() {
+  const p = document.getElementById("painel");
+  if (aba === "lista") {
+    const ativos = clientes.filter((c) => c.ativo);
+    const conta = (e) => ativos.filter((c) => c.etapa === e).length;
+    const chips = [["todos", `Todos (${ativos.length})`], ...Object.keys(ETAPAS).map((e) => [e, `${ETAPAS[e]} (${conta(e)})`]),
+      ["empresa", `Empresas (${ativos.filter((c) => c.empresa).length})`], ["desativado", `Desativados (${clientes.length - ativos.length})`]];
+    const q = sem(busca), qd = busca.replace(/\D/g, "");
+    const lista = clientes.filter((c) => filtro === "desativado" ? !c.ativo : c.ativo && (filtro === "todos" || (filtro === "empresa" ? c.empresa : c.etapa === filtro)))
+      .filter((c) => !q || sem(`${c.nome} ${c.empresa || ""} ${c.bairro || ""}`).includes(q) || (qd.length >= 3 && c.id.includes(qd)));
+    p.innerHTML = `<input id="q" placeholder="🔎 Procurar por nome, empresa ou telefone" value="${esc(busca)}">
+      <div class="chips" id="chips">${chips.map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${k === filtro}">${t}</button>`).join("")}</div>
+      <p class="suave" style="margin:8px 0 0;font-size:13px">"Sumido": mais de ${DIAS_SUMIDO} dias sem aparecer. "Voltou": veio 2 ou 3 vezes. "Fiel": 4 vezes ou mais (contando visitas e encomendas).</p>
+      <div id="itens" style="display:flex;flex-direction:column;gap:6px;margin-top:10px"></div>`;
+    const itens = p.querySelector("#itens");
+    if (!lista.length) itens.innerHTML = `<p class="suave">${clientes.length ? "Nenhum cliente com esse filtro." : "Ainda não tem nenhum cliente cadastrado."}</p>`;
+    for (const c of lista) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = `cli${c.ativo ? "" : " desativado"}`;
+      b.innerHTML = `<b>${esc(c.nome)}</b>${c.empresa ? ` · ${esc(c.empresa)}` : ""}${selo(c)}<br><span class="suave">${zapBonito(c.id)} · ${esc(c.origem)} · desde ${dataBR(c.primeiroContato).slice(0, 5)}${c.encomendas.length ? ` · ${c.encomendas.length} encomenda(s)` : ""}</span>`;
+      b.onclick = () => ficha(c);
+      itens.append(b);
+    }
+    const qi = p.querySelector("#q");
+    qi.oninput = () => { busca = qi.value; clearTimeout(qi._t); qi._t = setTimeout(() => { desenhar(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 300); };
+    p.querySelector("#chips").onclick = (ev) => { const f = ev.target.closest("button")?.dataset.f; if (f) { filtro = f; desenhar(); } };
+  }
+  if (aba === "mes") {
+    // Últimos 6 meses: quantos clientes novos e de onde vieram.
+    const [a, m] = hoje().split("-").map(Number);
+    const meses = Array.from({ length: 6 }, (_, i) => { const d = new Date(a, m - 1 - i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
+    p.innerHTML = `<h2>Clientes novos por mês</h2><p class="suave" style="margin:0 0 6px">Conta a data do primeiro contato. Mostra de onde cada um conheceu a loja.</p>` + meses.map((mes) => {
+      const doMes = clientes.filter((c) => c.primeiroContato?.startsWith(mes));
+      const max = Math.max(1, ...ORIGENS.map((o) => doMes.filter((c) => c.origem === o).length));
+      const voltaram = doMes.filter((c) => c.dias >= 2).length;
+      return `<div class="mes"><b style="text-transform:capitalize">${MESES[Number(mes.slice(5)) - 1]} ${mes.slice(0, 4)}</b>: ${doMes.length} novo(s)${doMes.length ? ` · ${doMes.filter((c) => c.empresa).length} empresa(s) · ${voltaram} já voltaram` : ""}
+        ${doMes.length ? ORIGENS.map((o) => { const n = doMes.filter((c) => c.origem === o).length; return n ? `<div class="linha-barra"><span>${o}</span><div class="barra" style="width:${(n / max) * 100}%"></div><b>${n}</b></div>` : ""; }).join("") : ""}</div>`;
+    }).join("");
+  }
+  if (aba === "aniver") {
+    const [, m] = hoje().split("-");
+    const prox = String((Number(m) % 12) + 1).padStart(2, "0");
+    const bloco = (mm, titulo) => {
+      const doMes = clientes.filter((c) => c.ativo && c.aniversario?.startsWith(mm)).sort((a, b) => a.aniversario.localeCompare(b.aniversario));
+      const podem = doMes.filter((c) => c.aceitaMensagens);
+      const naoQuerem = doMes.length - podem.length;
+      return `<h2 style="margin-top:8px">${titulo} (${MESES[Number(mm) - 1]})</h2>` +
+        (podem.length ? podem.map((c) => `<div class="mes"><b>${aniverBR(c.aniversario)}</b> · ${esc(c.nome)}${c.empresa ? ` (${esc(c.empresa)})` : ""}
+          <div class="acoes" style="display:flex;gap:6px;margin-top:6px"><a class="botao" style="text-align:center;background:#25d366;color:#fff;border-color:#25d366;font-weight:600;padding:8px" target="_blank" rel="noopener" href="${linkZap(c.id, parabens(c.nome))}">Mandar parabéns no WhatsApp</a></div></div>`).join("")
+        : `<p class="suave">Ninguém que aceitou mensagens faz aniversário neste mês.</p>`) +
+        (naoQuerem ? `<p class="suave" style="font-size:13px">${naoQuerem} aniversariante(s) não aceitou receber mensagens e não aparece aqui.</p>` : "");
+    };
+    p.innerHTML = `<p class="suave" style="margin:0">Só aparece quem aceitou receber mensagens. O botão abre o WhatsApp com a mensagem pronta, você só confere e envia.</p>` + bloco(m, "Este mês") + bloco(prox, "Próximo mês");
+  }
+  if (aba === "semcad") {
+    p.innerHTML = `<h2>Clientes das encomendas sem cadastro</h2><p class="suave" style="margin:0 0 6px">Fizeram encomenda, mas ainda não estão nos clientes. Toque em Cadastrar para completar (falta como conheceu e se aceita mensagens).</p>` +
+      (semCadastro.length ? "" : `<p class="suave">Todos que encomendaram já estão cadastrados. 🎉</p>`);
+    for (const s of semCadastro) {
+      const d = document.createElement("div"); d.className = "mes";
+      d.innerHTML = `<b>${esc(s.nome)}</b> · ${zapBonito(s.zap)}<br><span class="suave">${s.qtd} encomenda(s), a última em ${dataBR(s.ultima)}</span>`;
+      if (pode.cadastrarCliente(eu)) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "botao"; b.style.cssText = "text-align:center;margin-top:6px;padding:8px";
+        b.textContent = "Cadastrar"; b.onclick = () => window.preencherCadastro(String(s.nome || "").trim().split(/\s+/)[0], s.zap);
+        d.append(b);
+      }
+      p.append(d);
+    }
+  }
+}
+const parabens = (nome) => `Oi, ${nome}! Feliz aniversário! 🎉 Toda a equipe da Madalena's deseja um dia lindo pra você. Passa aqui pra comemorar com a gente ☕ O seu dia + saboroso!`;
+
+/* ---------- Ficha do cliente ---------- */
+const fundo = document.getElementById("fundo"), folha = document.getElementById("folha");
+fundo.onclick = (ev) => { if (ev.target === fundo) fundo.hidden = true; };
+async function depoisDeSalvar(id) { await carregar(); desenhar(); const c = clientes.find((x) => x.id === id); if (c) ficha(c); }
+
+function ficha(c) {
+  const hist = [
+    `Cadastrado por ${esc(c.registradoPor)} em ${dataBR(c.primeiroContato)}`,
+    ...c.historico.map((r) => {
+      const quando = `${dataBR(r.criadoEm.slice(0, 10))}`;
+      if (r.tipo === "visita") return `Veio em ${dataBR(r.dia)} (anotado por ${esc(r.registradoPor)})`;
+      if (r.tipo === "edicao") return `Ficha alterada por ${esc(r.registradoPor)} em ${quando}`;
+      if (r.tipo === "etapa") return `Etapa marcada como "${r.para === "auto" ? "automática" : ETAPAS[r.para]}" por ${esc(r.registradoPor)} em ${quando}`;
+      if (r.tipo === "status") return `${r.para === "desativado" ? `Desativado (${esc(r.motivo)})` : "Reativado"} por ${esc(r.registradoPor)} em ${quando}`;
+      return "";
+    }),
+  ].filter(Boolean).reverse();
+  folha.innerHTML = `
+    <h2>${esc(c.nome)}${selo(c)}${c.ativo ? "" : ' <span class="selo pendente">desativado</span>'}</h2>
+    <p class="dado"><a href="${linkZap(c.id)}" target="_blank" rel="noopener">${zapBonito(c.id)}</a></p>
+    <p class="dado">Conheceu por: <b>${esc(c.origem)}</b>${c.indicadoPor ? ` (indicação de ${esc(c.indicadoPor)})` : ""}${c.origemOutro ? ` (${esc(c.origemOutro)})` : ""}</p>
+    <p class="dado">Aceita mensagens: <b>${c.aceitaMensagens ? "sim" : "não"}</b></p>
+    ${c.aniversario ? `<p class="dado">Aniversário: <b>${aniverBR(c.aniversario)}</b></p>` : ""}
+    ${c.bairro ? `<p class="dado">Bairro: ${esc(c.bairro)}</p>` : ""}
+    ${c.empresa ? `<p class="dado">Empresa: <b>${esc(c.empresa)}</b>${c.responsavel ? ` · fala com ${esc(c.responsavel)}` : ""}</p>` : ""}
+    ${c.obs ? `<p class="dado">Obs.: ${esc(c.obs)}</p>` : ""}
+    <p class="dado suave">Primeiro contato ${dataBR(c.primeiroContato)} · apareceu ${c.dias} vez(es) · última ${dataBR(c.ultimaVez)}</p>
+    ${c.etapaMarcada ? `<p class="dado suave">Etapa marcada à mão por ${esc(c.etapaMarcada.registradoPor)} (volta ao automático quando a pessoa aparecer de novo).</p>` : ""}
+    ${c.encomendas.length ? `<details><summary style="cursor:pointer;font-weight:600;padding:6px 0">📦 Encomendas (${c.encomendas.length})</summary>${c.encomendas.map((e) => `<p class="dado">${dataBR(e.dataEntrega)} · ${esc(e.pedido)}</p>`).join("")}</details>` : ""}
+    <details><summary style="cursor:pointer;font-weight:600;padding:6px 0">Histórico</summary>${hist.map((t) => `<p class="dado suave">${t}</p>`).join("")}</details>
+    <div id="f-acoes"></div>
+    <p class="erro" id="f-erro"></p>
+    <button class="botao" id="f-fechar" style="text-align:center;border:none">Fechar</button>`;
+  folha.querySelector("#f-fechar").onclick = () => { fundo.hidden = true; };
+  const erro = folha.querySelector("#f-erro");
+  const salvar = async (dados, botao) => {
+    botao.disabled = true; erro.textContent = "";
+    try { await acrescentar("clientes", { refId: c.id, ...dados, ...quem() }); await depoisDeSalvar(c.id); }
+    catch { erro.textContent = "Não consegui salvar. Verifique a internet e tente de novo."; botao.disabled = false; }
+  };
+  if (gerir) {
+    const acoes = folha.querySelector("#f-acoes");
+    acoes.innerHTML = `<span class="rot">Mudar etapa</span>
+      <div class="botoes tres" id="f-etapa">${Object.keys(ETAPAS).map((e) => `<button type="button" data-v="${e}" aria-pressed="${e === c.etapa}">${ETAPAS[e]}</button>`).join("")}<button type="button" data-v="auto" aria-pressed="false">Automático</button></div>
+      <div class="acoes"><button type="button" id="f-editar">✏️ Editar ficha</button><button type="button" id="f-veio">Veio hoje</button>
+      <button type="button" id="f-ativo">${c.ativo ? "Desativar" : "Reativar"}</button></div>`;
+    acoes.querySelector("#f-etapa").onclick = (ev) => { const b = ev.target.closest("button"); if (b) salvar({ tipo: "etapa", para: b.dataset.v, dia: hoje() }, b); };
+    acoes.querySelector("#f-veio").onclick = (ev) => salvar({ tipo: "visita", dia: hoje() }, ev.target);
+    acoes.querySelector("#f-ativo").onclick = (ev) => {
+      if (c.ativo) { const motivo = prompt(`Por que desativar ${c.nome}? (ex.: pediu para sair, cadastro repetido)`); if (motivo?.trim()) salvar({ tipo: "status", para: "desativado", motivo: motivo.trim() }, ev.target); }
+      else if (confirm(`Reativar ${c.nome}?`)) salvar({ tipo: "status", para: "ativo" }, ev.target);
+    };
+    acoes.querySelector("#f-editar").onclick = () => editar(c);
+  }
+  fundo.hidden = false;
+}
+
+function editar(c) {
+  let origem = c.origem, aceita = !!c.aceitaMensagens;
+  folha.innerHTML = `<h2>Editar ficha de ${esc(c.nome)}</h2>
+    <label class="rot">Primeiro nome</label><input id="e-nome" value="${esc(c.nome)}">
+    <span class="rot">Como conheceu a loja?</span><div class="botoes" id="e-origem"></div>
+    <input id="e-indicou" placeholder="Quem indicou?" value="${esc(c.indicadoPor)}" style="margin-top:6px">
+    <span class="rot">Aceita receber novidades pelo WhatsApp?</span>
+    <div class="botoes" id="e-aceita"><button type="button" data-v="sim" aria-pressed="${aceita}">Sim</button><button type="button" data-v="nao" aria-pressed="${!aceita}">Não</button></div>
+    <div id="e-extra">${camposExtras(c)}</div>
+    <p class="suave" style="font-size:13px">O WhatsApp não muda (é o que identifica o cliente). Se mudou de número, desative e cadastre o novo.</p>
+    <p class="erro" id="e-erro"></p>
+    <button class="botao principal" id="e-salvar">Salvar alteração</button>
+    <button class="botao" id="e-voltar" style="text-align:center;border:none">Voltar</button>`;
+  grupoBotoes(folha.querySelector("#e-origem"), ORIGENS, (v) => { origem = v; })(origem);
+  const ca = folha.querySelector("#e-aceita");
+  ca.onclick = (ev) => { const b = ev.target.closest("button"); if (!b) return; aceita = b.dataset.v === "sim"; ca.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); };
+  folha.querySelector("#e-voltar").onclick = () => ficha(c);
+  folha.querySelector("#e-salvar").onclick = async (ev) => {
+    const erro = folha.querySelector("#e-erro");
+    const nome = folha.querySelector("#e-nome").value.trim();
+    const x = lerExtras(folha.querySelector("#e-extra"));
+    if (!nome) return (erro.textContent = "Escreva o primeiro nome.");
+    if (x.aniversarioIncompleto) return (erro.textContent = "No aniversário, escolha o dia e o mês (ou deixe os dois vazios).");
+    delete x.aniversarioIncompleto;
+    ev.target.disabled = true;
+    try {
+      await acrescentar("clientes", { tipo: "edicao", refId: c.id, nome, origem, indicadoPor: origem === "Indicação" ? folha.querySelector("#e-indicou").value.trim() : "", aceitaMensagens: aceita, ...x, ...quem() });
+      await depoisDeSalvar(c.id);
+    } catch { erro.textContent = "Não consegui salvar. Verifique a internet e tente de novo."; ev.target.disabled = false; }
+  };
+}
+
+if (pode.verClientes(eu)) {
+  document.getElementById("gestao").hidden = false;
+  // Para a Daiane, a lista e os relatórios vêm primeiro; o cadastro abre no botão.
+  const rapido = document.getElementById("rapido"), abrir = document.getElementById("abrir-rapido");
+  if (!rapido.hidden) {
+    rapido.hidden = true; abrir.hidden = false;
+    abrir.onclick = () => { rapido.hidden = false; abrir.hidden = true; rapido.querySelector("#c-tel").focus(); };
+  }
+  const abas = document.getElementById("abas");
+  abas.onclick = (ev) => { const v = ev.target.closest("button")?.dataset.aba; if (!v) return; aba = v; abas.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.aba === v)); desenhar(); };
+  try { await carregar(); desenhar(); }
+  catch { document.getElementById("painel").innerHTML = `<p class="erro">Não consegui carregar os clientes. Verifique a internet e toque em Voltar e entre de novo.</p>`; }
+}
+</script>
+</body>
+</html>

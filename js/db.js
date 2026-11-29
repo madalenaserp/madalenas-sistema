@@ -65,3 +65,13 @@ export async function ler(colecao, id) {
   if (f) { const d = await f.fs.getDoc(f.fs.doc(f.db, colecao, id)); return d.exists() ? { id: d.id, ...d.data() } : null; }
   const d = lerLocal(colecao)[id]; return d ? { id, ...d } : null;
 }
+
+// Cria um documento com id escolhido (ex.: o WhatsApp do cliente). Se o id já existir, o servidor recusa
+// (as regras não deixam alterar): assim ninguém sobrescreve um cadastro.
+export async function criarComId(colecao, id, dados) {
+  const f = await firebase();
+  if (f) return f.fs.setDoc(f.fs.doc(f.db, colecao, id), { ...dados, gravadoEm: f.fs.serverTimestamp() });
+  const tudo = lerLocal(colecao);
+  if (tudo[id]) throw new Error("já existe");
+  tudo[id] = dados; gravarLocal(colecao, tudo);
+}

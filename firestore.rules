@@ -334,6 +334,27 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Clientes (CRM, 29/11/2026). O id do cadastro é o WhatsApp (só números, com DDD): não deixa cadastrar duas vezes.
+    // Toda a equipe cadastra e confere UM cliente pelo número (get); só a Daiane e o Fábio veem a lista (list).
+    // Nada se altera nem se apaga: edição, visita, etapa e desativar são registros novos (fica quem fez).
+    match /clientes/{id} {
+      function cli(r) { return r is string && exists(/databases/$(database)/documents/clientes/$(r)); }
+      allow get: if ativo();
+      allow list: if papel(["dona", "gestor"]);
+      allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid && (
+           (request.resource.data.tipo == "cadastro" && id.matches("^[0-9]{10,11}$") && request.resource.data.whatsapp == id
+            && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() < 60
+            && request.resource.data.aceitaMensagens is bool)
+        || (request.resource.data.tipo == "visita" && cli(request.resource.data.refId))
+        || (request.resource.data.tipo == "edicao" && cli(request.resource.data.refId) && papel(["dona"]))
+        || (request.resource.data.tipo == "etapa" && cli(request.resource.data.refId) && papel(["dona"])
+            && request.resource.data.para in ["novo", "voltou", "fiel", "sumido", "auto"])
+        || (request.resource.data.tipo == "status" && cli(request.resource.data.refId) && papel(["dona"]) && (
+             request.resource.data.para == "ativo"
+          || (request.resource.data.para == "desativado" && request.resource.data.motivo is string && request.resource.data.motivo.size() > 0))));
+      allow update, delete: if false;
+    }
+
     // Qualquer outra coisa: bloqueada.
     match /{caminho=**} { allow read, write: if false; }
   }
