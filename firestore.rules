@@ -108,7 +108,10 @@ service cloud.firestore {
       allow read: if ativo();
       allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid && (
            request.resource.data.tipo == "producao"
-        || (request.resource.data.tipo == "cancelamento" && papel(["dona"])));
+        || (request.resource.data.tipo == "cancelamento" && papel(["dona"]))
+        || (request.resource.data.tipo == "correcao" && request.resource.data.quantidade is number && request.resource.data.quantidade > 0
+            && request.resource.data.refId is string
+            && (papel(["dona"]) || get(/databases/$(database)/documents/producao/$(request.resource.data.refId)).data.registradoPorUid == request.auth.uid)));
       allow update, delete: if false;
     }
 

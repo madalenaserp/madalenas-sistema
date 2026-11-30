@@ -87,9 +87,15 @@ campoDia.value = hoje();
 document.getElementById("produtos").innerHTML = PRODUTOS.map((p) => `<option value="${p}">`).join("");
 
 // Cancelamento é um registro novo; nada se apaga.
+// Correção também é um registro novo (Daiane, 30/11/2026): vale a última quantidade corrigida, e a original continua guardada.
 function validos(regs, tipo) {
   const canc = Object.fromEntries(regs.filter((r) => r.tipo === "cancelamento").map((r) => [r.refId, r]));
-  return regs.filter((r) => r.tipo === tipo).map((r) => ({ ...r, cancelamento: canc[r.id] }));
+  const corr = {};
+  for (const c of regs.filter((r) => r.tipo === "correcao").sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))) (corr[c.refId] ||= []).push(c);
+  return regs.filter((r) => r.tipo === tipo).map((r) => {
+    const cs = corr[r.id] || [];
+    return { ...r, cancelamento: canc[r.id], correcoes: cs, quantidadeOriginal: r.quantidade, ...(cs.length ? { quantidade: cs.at(-1).quantidade } : {}) };
+  });
 }
 // Junta produzido e perdido por produto (mesmo nome e mesma unidade).
 function comparar(lotes, perdas) {
@@ -126,7 +132,22 @@ async function mostrar() {
       <span>${esc(r.onde)} · feito por ${esc(r.quem.join(", "))}</span>
       ${r.obs ? `<span class="suave">${esc(r.obs)}</span>` : ""}
       <span class="suave">Registrado por ${esc(r.registradoPor)} às ${esc(r.hora)}</span>
+      ${r.correcoes?.length ? `<span class="suave">✏️ Corrigido: ${[r.quantidadeOriginal, ...r.correcoes.map((c) => c.quantidade)].map((q) => esc(n(q))).join(" → ")} (última correção por ${esc(r.correcoes.at(-1).registradoPor)} às ${esc(r.correcoes.at(-1).hora)})</span>` : ""}
       ${r.cancelamento ? `<span class="suave">Cancelado por ${esc(r.cancelamento.registradoPor)}: ${esc(r.cancelamento.motivo)}</span>` : ""}`;
+    // Corrigir: quem registrou (no mesmo dia) ou a Daiane.
+    if (!r.cancelamento && lanca && (podeCancelar || (r.registradoPorUid === eu.uid && r.data === hoje()))) {
+      const b = document.createElement("button"); b.textContent = "✏️ Corrigir quantidade";
+      b.onclick = async () => {
+        const t = prompt(`Quantidade certa de ${r.produto} (${r.unidade}):`, n(r.quantidade)); if (t == null) return;
+        const q = numero(t.trim());
+        if (!(q > 0)) return alert("Coloque um número maior que zero.");
+        if (q === Number(r.quantidade)) return;
+        await acrescentar("producao", { tipo: "correcao", refId: r.id, quantidade: q, quantidadeAntes: Number(r.quantidade), data: r.data, mes: r.mes, hora: agora(),
+          registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() }).catch(() => alert("Não consegui salvar."));
+        mostrar();
+      };
+      div.append(b);
+    }
     if (!r.cancelamento && podeCancelar) {
       const b = document.createElement("button"); b.textContent = "Cancelar";
       b.onclick = async () => {
