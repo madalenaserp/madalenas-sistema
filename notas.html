@@ -798,6 +798,56 @@ function folhaLancar(texto = "") {
   };
   fundo.hidden = false;
 }
+// Conferência só de leitura: compara as notas do papel (transcritas pelo Claude) com o que está no sistema. Não grava nada.
+async function folhaConferir(texto) {
+  folha.innerHTML = `<h2>Papel × sistema</h2><p class="suave" style="margin:0">Só conferência: esta tela não grava nada no sistema.</p><div id="cf">Conferindo…</div>
+    <button class="botao" id="cf-x" style="text-align:center;border:none">Fechar</button>`;
+  folha.querySelector("#cf-x").onclick = () => { fundo.hidden = true; mostrarMes(); };
+  fundo.hidden = false;
+  const ano = hoje().slice(0, 4), papel = [];
+  for (const l of texto.split("\n")) {
+    const c = l.split(";").map((x) => x.trim()); if (c.length < 4) continue;
+    const m = c[1].match(/^(\d{1,2})\/(\d{1,2})$/); if (!m) continue;
+    const local = (c[2].split("·")[1] || "").trim();
+    papel.push({ empresa: c[0], data: `${ano}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`, num: c[2].replace(/\D/g, ""), local, valor: numero(c[3]) });
+  }
+  const meses = [...new Set(papel.map((x) => x.data.slice(0, 7)))], sist = [];
+  try { for (const mes of meses) sist.push(...montar(await listar("notas", "mes", mes)).filter((n) => !n.cancelado)); }
+  catch { return (folha.querySelector("#cf").innerHTML = `<p class="msg-erro">Sem internet para conferir. Abra o link de novo.</p>`); }
+  const quem = (n) => n.transcrita ? "entrou pelo link do Claude (a equipe não tinha posto)" : `foto por ${esc(n.registradoPor || "?")} às ${esc(n.hora || "?")}`;
+  const linha = (x, extra = "") => `<div style="padding:3px 0;border-bottom:1px solid var(--linha)">${dataBR(x.data).slice(0, 5)} · nº ${esc(x.num || x.pedidoGuappo || "sem número")}${x.local ? ` · ${esc(x.local)}` : ""} · <b>${reais(x.valor)}</b>${extra ? `<br><span class="suave">${extra}</span>` : ""}</div>`;
+  const empresas = [...new Set(papel.map((x) => x.empresa))];
+  let html = "", tFalta = 0, tSobra = 0, tDif = 0, tLink = 0;
+  for (const emp of empresas) {
+    const pp = papel.filter((x) => x.empresa === emp);
+    const de = pp.reduce((a, x) => (x.data < a ? x.data : a), pp[0].data), ate = pp.reduce((a, x) => (x.data > a ? x.data : a), pp[0].data);
+    const usados = new Set(), falta = [], dif = [], link = [];
+    let ok = 0;
+    for (const x of pp) {
+      let n = sist.find((s) => !usados.has(s.id) && x.num && s.pedidoGuappo === x.num);
+      if (!n) n = sist.find((s) => !usados.has(s.id) && s.empresa === emp && s.data === x.data && Math.abs(Number(s.valor) - x.valor) < 0.01);
+      if (!n) { falta.push(x); continue; }
+      usados.add(n.id);
+      const difs = [];
+      if (n.empresa !== emp) difs.push(`no sistema está como ${esc(n.empresa)}`);
+      if (Math.abs(Number(n.valor) - x.valor) >= 0.01) difs.push(`no sistema ${reais(n.valor)}, no papel ${reais(x.valor)}`);
+      if (n.data !== x.data) difs.push(`no sistema dia ${dataBR(n.data).slice(0, 5)}`);
+      if (difs.length) dif.push(linha(x, `${difs.join(" · ")} · ${quem(n)}`));
+      else if (n.transcrita) link.push(x); else ok++;
+    }
+    const sobra = sist.filter((s) => !usados.has(s.id) && s.empresa === emp && s.data >= de && s.data <= ate);
+    tFalta += falta.length; tSobra += sobra.length; tDif += dif.length; tLink += link.length;
+    const bloco = (titulo, lista, cor) => lista.length ? `<p style="margin:8px 0 2px"><b class="${cor}">${titulo} (${lista.length})</b></p>${lista.join("")}` : "";
+    html += `<details style="border:1px solid var(--linha);border-radius:8px;padding:8px;margin:8px 0"${falta.length || sobra.length || dif.length ? " open" : ""}>
+      <summary><b>${esc(emp)}</b> · papel ${pp.length} nota(s) · ${ok} batem com foto da equipe${falta.length ? ` · <span class="falta">${falta.length} sem foto no sistema</span>` : ""}${link.length ? ` · ${link.length} só pelo link` : ""}${dif.length ? ` · <span class="erro">${dif.length} diferente(s)</span>` : ""}${sobra.length ? ` · <span class="erro">${sobra.length} só no sistema</span>` : ""}</summary>
+      ${bloco("No papel, mas não está no sistema", falta.map((x) => linha(x)), "falta")}
+      ${bloco("Entrou só pelo link do Claude (a equipe não pôs a foto)", link.map((x) => linha(x)), "falta")}
+      ${bloco("Valor, dia ou empresa diferente", dif, "erro")}
+      ${bloco("No sistema, mas não veio no papel", sobra.map((n) => linha(n, quem(n))), "erro")}
+    </details>`;
+  }
+  folha.querySelector("#cf").innerHTML = `<p style="margin:6px 0"><b>${papel.length} notas no papel.</b> Faltando no sistema: ${tFalta} · só pelo link: ${tLink} · diferentes: ${tDif} · só no sistema: ${tSobra}</p>${html}`;
+}
 campoMes.onchange = mostrarMes;
 campoDia.onchange = mostrar;
 
@@ -815,14 +865,14 @@ if (veMes) {
   if (eu.papel === "dona") abas.querySelector('[data-aba="mes"]').click();
 }
 // Link "Lançar as notas" que o Claude manda: as notas vêm no próprio link (depois do #, não passa por nenhum servidor).
-if (eu.papel === "dona" && location.hash.startsWith("#lancar=")) {
+if (eu.papel === "dona" && /^#(lancar|conferir)=/.test(location.hash)) {
   (async () => {
     try {
-      const b64 = location.hash.slice(8).replace(/-/g, "+").replace(/_/g, "/");
+      const conferir = location.hash.startsWith("#conferir="), b64 = location.hash.slice(conferir ? 10 : 8).replace(/-/g, "+").replace(/_/g, "/");
       const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const texto = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
       history.replaceState(null, "", location.pathname + location.search);
-      folhaLancar(texto);
+      conferir ? folhaConferir(texto) : folhaLancar(texto);
     } catch (e) { console.error(e); alert("Não consegui abrir as notas do link. Peça um link novo ao Claude."); }
   })();
 }
