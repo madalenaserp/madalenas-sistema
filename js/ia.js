@@ -104,7 +104,30 @@ Devolva só JSON: {"fornecedor": "nome da loja ou vazio", "itens": [{"descricao"
 }
 
 // Comprovante de venda do Guappo (nota das empresas) -> { itens:[{descricao,qtd,preco,total}], total, numero, emissao, escrito }
+// Leitura nova: Claude no servidor (função lerNota). Se falhar, cai na leitura antiga do Google.
+const URL_LER = "https://southamerica-east1-madalenas-sistema.cloudfunctions.net/lerNota";
+async function lerNoServidor(dataUrl, empresas) {
+  const { firebase } = await import("./firebase.js");
+  const fb = await firebase(); const u = fb?.conta?.currentUser;
+  if (!u) throw new Error("sem login");
+  etapa = "lendo (servidor)";
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000), t1 = Date.now();
+  try {
+    const resp = await fetch(URL_LER, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${await u.getIdToken()}` }, body: JSON.stringify({ data: { foto: dataUrl, empresas } }) });
+    const j = await resp.json().catch(() => ({}));
+    if (!resp.ok || !j.result) throw new Error(j.error?.message || `servidor ${resp.status}`);
+    etapa = ""; modeloUsado = `claude ${Math.round((Date.now() - t1) / 1000)}s`;
+    return j.result;
+  } finally { clearTimeout(t); }
+}
+
 export async function lerComprovanteIA(dataUrl, empresas) {
+  try {
+    const r = await lerNoServidor(dataUrl, empresas);
+    const itens = (r.itens || []).map((i) => ({ descricao: String(i.descricao || "").trim(), qtd: Number(i.qtd) || 0, preco: Number(i.preco) || 0, total: Number(i.total) || 0 })).filter((i) => i.descricao);
+    return { itens, total: Number(r.total) || itens.reduce((t, i) => t + i.total, 0), numero: String(r.numero || "").replace(/\D/g, ""),
+      emissao: /^\d{4}-\d{2}-\d{2}$/.test(r.emissao) ? r.emissao : "", escrito: String(r.escrito || ""), empresa: empresas.includes(r.empresa) ? r.empresa : "", cnpj: String(r.cnpj || "").replace(/\D/g, "") };
+  } catch (e) { console.warn("leitura no servidor falhou, usando a antiga:", e?.message); }
   const r = await gerar([imagem(dataUrl), `Esta é a foto de um "Comprovante de VENDA" impresso (bobina 80mm) da padaria Madalena's, vendido a prazo para uma empresa.
 Leia TODOS os itens da tabela de produtos. Cada item tem uma linha com número, código e DESCRIÇÃO (ex.: "173 BOLO PISCINA ESPECIAL"; tire o código do começo) e embaixo "QTDE UN x VALOR UNITÁRIO ... VALOR TOTAL".
 Para cada item devolva: descricao (sem o código), qtd (número; "10,000 UN" = 10), preco (valor unitário), total (valor total do item).

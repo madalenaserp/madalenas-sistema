@@ -345,7 +345,7 @@ async function folhaValor(empresa, arquivo) {
   const rel = setInterval(() => { const p = $("#v-prep"); if (p && viva()) p.textContent = `Lendo a nota… ${Math.round((Date.now() - t0) / 1000)}s. Se quiser, já pode digitar o valor e salvar, sem esperar.`; }, 1000);
   let iaLeu = false, kb = 0;
   const daIA = (async () => {
-    ia = await import("./js/ia.js?v=9");
+    ia = await import("./js/ia.js?v=10");
     if (!ia.iaDisponivel) throw new Error("sem IA");
     const pequena = await menorParaIA(foto); kb = Math.round(pequena.length * 0.75 / 1024);
     const x = await Promise.race([ia.lerComprovanteIA(pequena, EMPRESAS), new Promise((_, n) => setTimeout(() => n(new Error(`a IA demorou mais de 48s (parou em: ${ia.etapa || "?"})`)), 48000))]);
@@ -737,7 +737,7 @@ function folhaPagamento(x, mes) {
 async function lerItensDeNovo(n) {
   const f = await ler("notas_fotos", n.fotoId);
   if (!f?.foto) throw new Error("a foto não foi encontrada");
-  const ia = await import("./js/ia.js?v=9");
+  const ia = await import("./js/ia.js?v=10");
   const r = await Promise.race([ia.lerComprovanteIA(await menorParaIA(f.foto), EMPRESAS), new Promise((_, no) => setTimeout(() => no(new Error("a IA demorou mais de 48s")), 48000))]);
   if (!r?.itens?.length) throw new Error("a IA não achou itens na foto");
   return r;

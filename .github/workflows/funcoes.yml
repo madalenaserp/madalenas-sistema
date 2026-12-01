@@ -1,0 +1,24 @@
+# Publica as funções do servidor (leitura de notas com IA) quando a pasta functions/ muda na main.
+# Usa o mesmo segredo FIREBASE_SERVICE_ACCOUNT das regras. A chave da IA fica no Secret Manager (ANTHROPIC_API_KEY).
+name: Publicar funções
+on:
+  push:
+    branches: [main]
+    paths: [functions/**, .github/workflows/funcoes.yml]
+  workflow_dispatch: {}
+jobs:
+  funcoes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Instalar
+        run: cd functions && npm ci --silent
+      - name: Publicar
+        env:
+          CHAVE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$CHAVE" > "$RUNNER_TEMP/chave.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/chave.json"
+          npx -y firebase-tools@14 deploy --only functions --project madalenas-sistema --non-interactive --force
