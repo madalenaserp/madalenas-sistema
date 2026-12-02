@@ -51,6 +51,7 @@
 </head>
 <body>
 <header><div data-logo="pequeno"></div><h1 id="titulo">Checklists</h1><a href="turno.html" id="voltar">Voltar</a></header>
+<div style="max-width:640px;margin:0 auto;padding:0 16px"><div id="aviso-notas" hidden style="margin-top:16px"></div></div>
 <main id="tela"></main>
 <div class="zoom" id="zoom" hidden><img alt="Foto"></div>
 
@@ -138,6 +139,11 @@ function abrir(id) {
   document.getElementById("titulo").textContent = l.titulo;
   document.getElementById("voltar").href = "checklists.html";
   let turno = l.porTurno ? turnoAgora() : null;
+  // No fechamento do caixa: empresas que costumam comprar à tarde e estão sem foto da nota.
+  if (l.id === "caixa_fechamento") import("./js/avisonotas.js?v=1").then((m) => {
+    const el = document.getElementById("aviso-notas");
+    if (location.hash.slice(1) === "caixa_fechamento") m.desenharAviso(el, eu, { podeResponder: pode.editarNotas(eu), forcarTarde: true });
+  }).catch(() => {});
   const itens = itensDe(l);
   const chaveRascunho = () => `madalenas.rascunho.${l.id}.${hoje()}.${turno || ""}`;
   let respostas = {};
@@ -288,6 +294,7 @@ function abrir(id) {
 
 async function rota() {
   const id = location.hash.slice(1);
+  if (id !== "caixa_fechamento") document.getElementById("aviso-notas").hidden = true;
   if (id) { if (!feitos.length) feitos = await lerFeitos(); abrir(id); }
   else inicio();
   scrollTo(0, 0);

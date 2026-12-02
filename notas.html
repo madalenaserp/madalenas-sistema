@@ -73,6 +73,7 @@
       <p class="suave" id="resumo" style="margin:8px 0 0"></p>
       <p class="suave" style="margin:6px 0 0;font-size:13px">1. À noite: anote o pedido que chegou no WhatsApp (escolha o dia da entrega). 2. De manhã: separe conferindo o pedido e marque "Separei". 3. Lançou no Guappo e a empresa assinou: tire a foto da via assinada e coloque o valor.</p>
     </div>
+    <div id="aviso-notas" hidden></div>
     <div id="empresas" style="display:flex;flex-direction:column;gap:8px"></div>
   </section>
   <section id="aba-mes" hidden>
@@ -208,6 +209,10 @@ async function mostrar() {
     (!ativas.length ? `<br><b>Nenhuma nota neste dia${d === hoje() ? " ainda (o dia virou à meia-noite)" : ""}.</b> <button class="botao" id="dia-ant" style="padding:6px 10px;margin-top:6px">← Ver dia ${dataBR(diaAntes(d)).slice(0, 5)}</button>` : "");
   document.getElementById("dia-ant")?.addEventListener("click", () => { campoDia.value = diaAntes(d); mostrar(); });
 
+  // Aviso das 14h e do fechamento: empresa que costuma comprar e está sem foto hoje.
+  const av = document.getElementById("aviso-notas");
+  if (d === hoje()) import("./js/avisonotas.js?v=1").then((m) => m.desenharAviso(av, eu, { podeResponder: podeFoto, onFoto: folhaValor })).catch(() => {});
+  else av.hidden = true;
   const box = document.getElementById("empresas");
   box.innerHTML = "";
   for (const nome of EMPRESAS) {
@@ -278,7 +283,7 @@ async function folhaValor(empresa, arquivo) {
   let foto = null, itens = [];
   let d = campoDia.value <= hoje() ? campoDia.value : hoje();
   const dona = eu.papel === "dona";
-  folha.innerHTML = `<h2>Nota · ${esc(empresa)}</h2>
+  folha.innerHTML = `<h2 id="v-tit">Nota · ${esc(empresa)}</h2>
     <img id="v-img" alt="Nota" style="max-height:200px;object-fit:contain;border-radius:8px" hidden><p class="suave" id="v-prep" style="margin:0">Preparando a foto…</p>
     ${dona ? `<label class="suave" for="v-dia">Dia da nota</label><input type="date" id="v-dia" value="${d}" max="${hoje()}">` : `<p class="suave" style="margin:0">Dia: <b>${dataBR(d)}</b></p>`}
     <p class="aviso" id="v-aviso" style="margin:0" hidden></p>
@@ -408,9 +413,21 @@ async function folhaValor(empresa, arquivo) {
       if (dona && r.emissao <= hoje()) { d = r.emissao; $("#v-dia").value = d; avisos.push(`A nota é do dia <b>${dataBR(r.emissao)}</b>: já troquei o dia.`); }
       else avisos.push(`A nota diz emissão em <b>${dataBR(r.emissao)}</b>. Confira se é a nota certa.`);
     }
+    // CNPJ impresso na nota é de outra empresa (Jéssica salvou nota da TWAS como TECMAR em novembro).
+    const soDig = (t) => String(t || "").replace(/\D/g, "");
+    const donoCnpj = soDig(r.cnpj).length === 14 ? Object.entries(dadosEmp || PADRAO_EMP).find(([, v]) => soDig(v?.cnpj) === soDig(r.cnpj))?.[0] : "";
+    if (donoCnpj && donoCnpj !== empresa && EMPRESAS.includes(donoCnpj)) {
+      avisos.push(`<b>Atenção: essa nota é da ${esc(donoCnpj)}</b> (CNPJ impresso na nota), não da ${esc(empresa)}. <button type="button" class="botao principal" id="v-troca" style="padding:6px 10px;margin-top:6px">Trocar para ${esc(donoCnpj)}</button>`);
+      r.empresa = "";
+    }
     if (r.empresa && r.empresa !== empresa) avisos.push(`No papel está escrito "${esc(r.escrito)}". Parece ser da <b>${esc(r.empresa)}</b>, não da ${esc(empresa)}. Confira antes de salvar.`);
     if (doCelular && r.itens.length && !r.confere) avisos.push("A soma dos itens não bateu com o total: confira o valor com a nota.");
     if (avisos.length) { $("#v-aviso").innerHTML = avisos.join("<br>"); $("#v-aviso").hidden = false; }
+    $("#v-troca")?.addEventListener("click", (ev) => {
+      empresa = donoCnpj; $("#v-tit").textContent = `Nota · ${empresa}`;
+      ev.target.outerHTML = `<span class="ok">✓ Trocado: a nota vai ser salva na ${esc(empresa)}.</span>`;
+      setores = dadosEmp?.[empresa]?.setores || []; $("#v-setor").innerHTML = `<option value="">Sem setor</option>` + setores.map((x) => `<option>${esc(x)}</option>`).join(""); $("#v-setor-box").hidden = !setores.length;
+    });
     if (doCelular) $("#v-prep").style.overflowWrap = "anywhere";
     $("#v-prep").textContent = r.parcial ? `A IA não respondeu (${motivo.split(" · celular")[0]}). O celular leu só ${r.total ? "o total" : ""}${r.total && r.numero ? " e " : ""}${r.numero ? "o número" : ""}: CONFIRA com a nota antes de salvar.`
       : doCelular ? `A IA não respondeu (${motivo.split(" · celular")[0]}). Li pelo celular e a soma dos itens bateu com o total. Confira antes de salvar.` : itens.length ? "Li a nota. Confira os itens e o valor." : "Não consegui ler os itens. Confira o valor.";
