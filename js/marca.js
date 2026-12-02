@@ -63,3 +63,16 @@ addEventListener("error", (e) => { if (e.message) talvezFaixa(e.message); });
 
 // App no celular: registra o service worker (só para poder instalar; não guarda páginas).
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// Botão "📲 Instalar app": aparece quando o Chrome permite instalar o sistema como aplicativo (ícone próprio na tela).
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  if (document.getElementById("instalar-app")) return;
+  const b = document.createElement("button");
+  b.id = "instalar-app"; b.className = "botao principal"; b.type = "button";
+  b.style.cssText = "width:100%;text-align:center;font-size:17px";
+  b.textContent = "📲 Instalar app neste aparelho";
+  b.onclick = async () => { b.disabled = true; e.prompt(); const r = await e.userChoice.catch(() => null); if (r?.outcome === "accepted") b.remove(); else b.disabled = false; };
+  (document.querySelector("main") || document.body).prepend(b);
+});
+addEventListener("appinstalled", () => document.getElementById("instalar-app")?.remove());
