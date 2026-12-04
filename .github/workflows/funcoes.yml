@@ -22,5 +22,5 @@ jobs:
           printf '%s' "$CHAVE" > "$RUNNER_TEMP/chave.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/chave.json"
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/chave.json" --quiet
-          gcloud services enable cloudbilling.googleapis.com --project madalenas-sistema --quiet || true
+          gcloud services enable cloudbilling.googleapis.com cloudscheduler.googleapis.com fcm.googleapis.com fcmregistrations.googleapis.com firebaseinstallations.googleapis.com --project madalenas-sistema --quiet || true
           npx -y firebase-tools@14 deploy --only functions --project madalenas-sistema --non-interactive --force

@@ -12,6 +12,11 @@ service cloud.firestore {
 
     // Perfis: cada um lê o seu; só a dona cria e altera (tela Equipe).
     // Exceção única: a conta daiane@madalenas.app cria o próprio perfil de dona no primeiro acesso.
+    // Celulares que recebem aviso (notificação). Cada pessoa grava só o próprio; só o servidor lê.
+    match /celulares/{token} {
+      allow create, update: if logado() && request.resource.data.uid == request.auth.uid && request.resource.data.token == token;
+      allow read, delete: if false;
+    }
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || papel(["dona", "gestor"]));
       allow create: if papel(["dona"])

@@ -16,7 +16,7 @@ export function firebase() {
     // Detecta sozinho quando a rede do celular precisa de long polling (mais rápido que forçar sempre).
     let db;
     try { db = fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); } catch { db = fs.getFirestore(app); }
-    return { fs, db, auth, conta: auth.getAuth(app) };
+    return { fs, db, auth, conta: auth.getAuth(app), app };
   })();
   return pronto;
 }

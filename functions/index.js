@@ -2,6 +2,9 @@
 // A chave fica no Secret Manager (ANTHROPIC_API_KEY); o celular nunca vê a chave.
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+const admin = require("firebase-admin");
+admin.initializeApp();
 const Anthropic = require("@anthropic-ai/sdk").default;
 
 const CHAVE = defineSecret("ANTHROPIC_API_KEY");
@@ -81,3 +84,62 @@ exports.lerNota = onCall(
     return { ...x, empresa: lista.includes(x.empresa) ? x.empresa : "", segundos: Math.round((Date.now() - t0) / 1000) };
   },
 );
+
+// ===== Aviso no celular: nota de empresa sem foto (Daiane, 03/12/2026: "nos mesmos horários": 14h e fechamento/18h) =====
+// Mesma conta da tela (js/avisonotas.js): empresa que comprou nesse período, no mesmo dia da semana,
+// em pelo menos 2 das últimas 4 semanas, e hoje ainda está sem foto e sem "Não comprou hoje".
+const TARDE_DESDE = "12:00";
+const hojeSP = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+const menosDias = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
+function notasValidas(regs) {
+  const canceladas = new Set(regs.filter((r) => r.tipo === "cancelado" && r.refId).map((r) => r.refId));
+  return regs.filter((r) => r.tipo === "nota" && !canceladas.has(r.id));
+}
+async function faltamNoPeriodo(periodo) {
+  const db = admin.firestore();
+  const d = hojeSP();
+  const semanas = [7, 14, 21, 28].map((n) => menosDias(d, n));
+  const pegar = async (q) => (await q.get()).docs.map((x) => ({ id: x.id, ...x.data() }));
+  const [hist, regs] = await Promise.all([
+    pegar(db.collection("notas").where("data", ">=", semanas[3]).where("data", "<=", semanas[0])),
+    pegar(db.collection("notas").where("data", "==", d)),
+  ]);
+  const tarde = periodo === "tarde";
+  const noPeriodo = (n) => tarde ? (n.hora || "") >= TARDE_DESDE : (n.hora || "") < TARDE_DESDE;
+  const dias = {};
+  for (const n of notasValidas(hist).filter((n) => semanas.includes(n.data) && !n.lancadaDepois && noPeriodo(n))) (dias[n.empresa] ??= new Set()).add(n.data);
+  const costumam = Object.keys(dias).filter((e) => dias[e].size >= 2).sort();
+  const hojeNotas = notasValidas(regs), sem = regs.filter((r) => r.tipo === "semcompra" && r.periodo === periodo);
+  return costumam.filter((e) => !hojeNotas.some((n) => n.empresa === e && (!tarde || (n.hora || "") >= TARDE_DESDE)) && !sem.some((s) => s.empresa === e));
+}
+// Quem recebe: quem cuida das notas (Daiane, líderes e caixa), com login ativo.
+async function celularesDaEquipe() {
+  const db = admin.firestore();
+  const usuarios = (await db.collection("usuarios").get()).docs
+    .filter((u) => { const x = u.data(); return x.ativo !== false && (["dona", "lider"].includes(x.papel) || (x.setor === "Caixa" && x.papel !== "gestor")); })
+    .map((u) => u.id);
+  const cel = [];
+  for (let i = 0; i < usuarios.length; i += 30) {
+    const q = await db.collection("celulares").where("uid", "in", usuarios.slice(i, i + 30)).get();
+    cel.push(...q.docs.map((x) => x.id));
+  }
+  return cel;
+}
+async function avisar(periodo) {
+  const faltam = await faltamNoPeriodo(periodo);
+  if (!faltam.length) return console.log("avisoNotas", periodo, "nada faltando");
+  const tokens = await celularesDaEquipe();
+  if (!tokens.length) return console.log("avisoNotas", periodo, "faltam", faltam.length, "mas nenhum celular ativado");
+  const lista = faltam.length <= 3 ? faltam.join(", ") : `${faltam.slice(0, 3).join(", ")} e mais ${faltam.length - 3}`;
+  const r = await admin.messaging().sendEachForMulticast({
+    tokens,
+    data: { title: `📷 Nota sem foto: ${faltam.length} empresa(s)`, body: `${lista}. Tire a foto ou marque "Não comprou hoje".`, url: "notas.html", tag: `notas-${periodo}` },
+    webpush: { headers: { Urgency: "high", TTL: "3600" } },
+  });
+  const ruins = r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test(x.error?.code || "") ? tokens[i] : null)).filter(Boolean);
+  await Promise.all(ruins.map((t) => admin.firestore().collection("celulares").doc(t).delete()));
+  console.log("avisoNotas", periodo, { faltam: faltam.length, enviados: r.successCount, falhas: r.failureCount, removidos: ruins.length });
+}
+const AGENDA = { timeZone: "America/Sao_Paulo", region: "southamerica-east1", retryCount: 0 };
+exports.avisoNotasManha = onSchedule({ ...AGENDA, schedule: "0 14 * * *" }, () => avisar("manha"));
+exports.avisoNotasTarde = onSchedule({ ...AGENDA, schedule: "0 18 * * *" }, () => avisar("tarde"));

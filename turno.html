@@ -17,6 +17,7 @@
   <div class="cartao"><h2 id="ola"></h2><p class="suave" id="data"></p></div>
   <div id="teste"></div>
   <div id="aviso-notas" hidden></div>
+  <div id="aviso-celular" hidden></div>
   <div class="cartao" id="enc-hoje" hidden style="border-left:4px solid var(--laranja)"></div>
   <div id="secoes" style="display:flex;flex-direction:column;gap:8px"></div>
 </main>
@@ -108,6 +109,8 @@ if (pode.editarNotas(eu) || pode.verPainel(eu)) {
   const rodar = () => av.desenharAviso(el, eu, { podeResponder: pode.editarNotas(eu) }).catch(() => {});
   rodar(); setInterval(rodar, 10 * 60 * 1000);
 }
+// Aviso no celular (notificação) para quem cuida das notas.
+if (pode.editarNotas(eu) && !modoTeste) import("./js/avisocelular.js?v=1").then((m) => m.desenharCartao(document.getElementById("aviso-celular"), eu)).catch(() => {});
 </script>
 </body>
 </html>
