@@ -819,8 +819,8 @@ function folhaLancar(texto = "") {
   fundo.hidden = false;
 }
 // Conferência só de leitura: compara as notas do papel (transcritas pelo Claude) com o que está no sistema. Não grava nada.
-async function folhaConferir(texto) {
-  folha.innerHTML = `<h2>Papel × sistema</h2><p class="suave" style="margin:0">Só conferência: esta tela não grava nada no sistema.</p><div id="cf">Conferindo…</div>
+async function folhaConferir(texto, acertar = false) {
+  folha.innerHTML = `<h2>Papel × sistema</h2><p class="suave" style="margin:0">${acertar ? "Confira o resumo e toque em <b>Acertar tudo</b>: o sistema fica igual ao fechamento." : "Só conferência: esta tela não grava nada no sistema."}</p><div id="cf">Conferindo…</div>
     <button class="botao" id="cf-x" style="text-align:center;border:none">Fechar</button>`;
   folha.querySelector("#cf-x").onclick = () => { fundo.hidden = true; mostrarMes(); };
   fundo.hidden = false;
@@ -829,7 +829,8 @@ async function folhaConferir(texto) {
     const c = l.split(";").map((x) => x.trim()); if (c.length < 4) continue;
     const m = c[1].match(/^(\d{1,2})\/(\d{1,2})$/); if (!m) continue;
     const local = (c[2].split("·")[1] || "").trim();
-    papel.push({ empresa: c[0], data: `${ano}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`, num: c[2].replace(/\D/g, ""), local, valor: numero(c[3]) });
+    const itens = (c[4] || "").split("|").map((x) => { const r = x.match(/^([\d.,]+)\s*(kg)?\s+(.+?)=([\d.,]+)$/i); if (!r) return null; const qtd = numero(r[1]), total = numero(r[4]); return { descricao: r[3].trim(), qtd, preco: Math.round((total / qtd) * 100) / 100, total }; }).filter(Boolean);
+    papel.push({ empresa: c[0], data: `${ano}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`, num: c[2].replace(/\D/g, ""), local, valor: numero(c[3]), itens });
   }
   const meses = [...new Set(papel.map((x) => x.data.slice(0, 7)))], sist = [];
   try { for (const mes of meses) sist.push(...montar(await listar("notas", "mes", mes)).filter((n) => !n.cancelado)); }
@@ -838,6 +839,7 @@ async function folhaConferir(texto) {
   const linha = (x, extra = "") => `<div style="padding:3px 0;border-bottom:1px solid var(--linha)">${dataBR(x.data).slice(0, 5)} · nº ${esc(x.num || x.pedidoGuappo || "sem número")}${x.local ? ` · ${esc(x.local)}` : ""} · <b>${reais(x.valor)}</b>${extra ? `<br><span class="suave">${extra}</span>` : ""}</div>`;
   const empresas = [...new Set(papel.map((x) => x.empresa))];
   let html = "", tFalta = 0, tSobra = 0, tDif = 0, tLink = 0;
+  const anular = [], lancar = []; // para o "Acertar tudo"
   for (const emp of empresas) {
     const pp = papel.filter((x) => x.empresa === emp);
     const de = pp.reduce((a, x) => (x.data < a ? x.data : a), pp[0].data), ate = pp.reduce((a, x) => (x.data > a ? x.data : a), pp[0].data);
@@ -846,13 +848,13 @@ async function folhaConferir(texto) {
     for (const x of pp) {
       let n = sist.find((s) => !usados.has(s.id) && x.num && s.pedidoGuappo === x.num);
       if (!n) n = sist.find((s) => !usados.has(s.id) && s.empresa === emp && s.data === x.data && Math.abs(Number(s.valor) - x.valor) < 0.01);
-      if (!n) { falta.push(x); continue; }
+      if (!n) { falta.push(x); lancar.push(x); continue; }
       usados.add(n.id);
       const difs = [];
       if (n.empresa !== emp) difs.push(`no sistema está como ${esc(n.empresa)}`);
       if (Math.abs(Number(n.valor) - x.valor) >= 0.01) difs.push(`no sistema ${reais(n.valor)}, no papel ${reais(x.valor)}`);
       if (n.data !== x.data) difs.push(`no sistema dia ${dataBR(n.data).slice(0, 5)}`);
-      if (difs.length) dif.push(linha(x, `${difs.join(" · ")} · ${quem(n)}`));
+      if (difs.length) { dif.push(linha(x, `${difs.join(" · ")} · ${quem(n)}`)); anular.push(n); lancar.push({ ...x, fotoId: n.fotoId || null }); }
       else if (n.transcrita) link.push(x); else ok++;
     }
     const sobra = sist.filter((s) => !usados.has(s.id) && s.empresa === emp && s.data >= de && s.data <= ate);
@@ -866,7 +868,22 @@ async function folhaConferir(texto) {
       ${bloco("No sistema, mas não veio no papel", sobra.map((n) => linha(n, quem(n))), "erro")}
     </details>`;
   }
-  folha.querySelector("#cf").innerHTML = `<p style="margin:6px 0"><b>${papel.length} notas no papel.</b> Faltando no sistema: ${tFalta} · só pelo link: ${tLink} · diferentes: ${tDif} · só no sistema: ${tSobra}</p>${html}`;
+  folha.querySelector("#cf").innerHTML = `<p style="margin:6px 0"><b>${papel.length} notas no papel.</b> Faltando no sistema: ${tFalta} · só pelo link: ${tLink} · diferentes: ${tDif} · só no sistema: ${tSobra}</p>`
+    + (acertar && lancar.length ? `<button class="botao principal" id="cf-ok" style="width:100%;text-align:center">✅ Acertar tudo (${lancar.length} nota(s))</button><p class="suave" style="margin:4px 0">As diferentes são anuladas (ficam no histórico) e entram de novo com o valor do papel; as que faltam entram. "Só no sistema" não é mexido.</p>` : "")
+    + (acertar && !lancar.length ? `<p class="ok"><b>✓ O sistema já está igual ao fechamento.</b></p>` : "") + html;
+  const ok = folha.querySelector("#cf-ok");
+  if (ok) ok.onclick = async () => {
+    ok.disabled = true;
+    try {
+      let k = 0;
+      for (const n of anular) { ok.textContent = `Anulando ${++k} de ${anular.length}…`;
+        await acrescentar("notas", { tipo: "cancelado", motivo: "Acertado com o papel do fechamento", refId: n.id, empresa: n.empresa, data: n.data, mes: n.mes, hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() }); }
+      k = 0;
+      for (const x of lancar) { ok.textContent = `Lançando ${++k} de ${lancar.length}…`;
+        await acrescentar("notas", { empresa: x.empresa, data: x.data, pedidoGuappo: x.num, valor: x.valor, itens: x.itens, ...(x.local ? { setor: x.local } : {}), tipo: "nota", fotoId: x.fotoId || null, mes: x.data.slice(0, 7), lancadaDepois: true, transcrita: true, hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() }); }
+      folhaConferir(texto, true);
+    } catch { ok.disabled = false; ok.textContent = "Parou por falta de internet: toque de novo (o que já entrou não repete)"; }
+  };
 }
 campoMes.onchange = mostrarMes;
 campoDia.onchange = mostrar;
@@ -885,14 +902,14 @@ if (veMes) {
   if (eu.papel === "dona") abas.querySelector('[data-aba="mes"]').click();
 }
 // Link "Lançar as notas" que o Claude manda: as notas vêm no próprio link (depois do #, não passa por nenhum servidor).
-if (eu.papel === "dona" && /^#(lancar|conferir)=/.test(location.hash)) {
+if (eu.papel === "dona" && /^#(lancar|conferir|acertar)=/.test(location.hash)) {
   (async () => {
     try {
-      const conferir = location.hash.startsWith("#conferir="), b64 = location.hash.slice(conferir ? 10 : 8).replace(/-/g, "+").replace(/_/g, "/");
+      const modo = location.hash.slice(1, location.hash.indexOf("=")), conferir = modo !== "lancar", b64 = location.hash.slice(modo.length + 2).replace(/-/g, "+").replace(/_/g, "/");
       const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       const texto = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
       history.replaceState(null, "", location.pathname + location.search);
-      conferir ? folhaConferir(texto) : folhaLancar(texto);
+      conferir ? folhaConferir(texto, modo === "acertar") : folhaLancar(texto);
     } catch (e) { console.error(e); alert("Não consegui abrir as notas do link. Peça um link novo ao Claude."); }
   })();
 }
