@@ -108,12 +108,15 @@ const campoDia = document.getElementById("dia");
 campoDia.value = hoje();
 
 // A foto fica guardada à parte (coleção notas_fotos); aqui só os registros leves. Nada se altera nem se apaga.
+// Nome que sai na tela e no fechamento quando o Guappo imprime outro (pedido da ABG, 04/12/2026).
+const NOMES = [[/SALGADO DE COSTELA/i, "COXINHA DE COSTELA"]];
+const renomear = (itens) => itens?.map((i) => ({ ...i, descricao: NOMES.reduce((t, [de, para]) => t.replace(de, para), String(i.descricao || "")) }));
 function montar(registros, tipo = "nota") {
   const passos = registros.filter((r) => r.refId);
   const ultimo = (id, t) => passos.filter((r) => r.refId === id && r.tipo === t).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)).at(-1);
   return registros.filter((r) => r.tipo === tipo).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm))
     .map((n) => { const it = ultimo(n.id, "itens"); const ft = ultimo(n.id, "foto");
-      return { ...n, ...(it ? { itens: it.itens, itensConfere: it.confere !== false } : {}), ...(ft && !n.fotoId ? { fotoId: ft.fotoIds[0], fotoIds: ft.fotoIds, fotoGrupo: true } : {}), conferido: ultimo(n.id, "conferido"), cancelado: ultimo(n.id, "cancelado"), separado: ultimo(n.id, "separado") }; });
+      return { ...n, itens: renomear(n.itens), ...(it ? { itens: renomear(it.itens), itensConfere: it.confere !== false } : {}), ...(ft && !n.fotoId ? { fotoId: ft.fotoIds[0], fotoIds: ft.fotoIds, fotoGrupo: true } : {}), conferido: ultimo(n.id, "conferido"), cancelado: ultimo(n.id, "cancelado"), separado: ultimo(n.id, "separado") }; });
 }
 const reais = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const numero = (t) => { t = String(t ?? "").trim(); return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); };
@@ -392,7 +395,7 @@ async function folhaValor(empresa, arquivo) {
     const p = $("#v-prep"); p.style.overflowWrap = "anywhere";
     p.textContent = `Não consegui ler a nota sozinho${motivo ? ` (${motivo})` : ""}. Coloque o valor à mão. Dica: foto de perto, com a nota reta e ocupando a tela.`;
   } else {
-    itens = r.itens; desenharItens();
+    itens = renomear(r.itens); desenharItens();
     if (r.total > 0 && !$("#v-valor").value) $("#v-valor").value = r.total.toFixed(2).replace(".", ",");
     if (r.numero && !$("#v-num").value) $("#v-num").value = r.numero;
     const avisos = [];
