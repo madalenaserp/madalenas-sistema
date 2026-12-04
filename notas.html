@@ -870,7 +870,8 @@ async function folhaConferir(texto, acertar = false) {
   }
   folha.querySelector("#cf").innerHTML = `<p style="margin:6px 0"><b>${papel.length} notas no papel.</b> Faltando no sistema: ${tFalta} · só pelo link: ${tLink} · diferentes: ${tDif} · só no sistema: ${tSobra}</p>`
     + (acertar && lancar.length ? `<button class="botao principal" id="cf-ok" style="width:100%;text-align:center">✅ Acertar tudo (${lancar.length} nota(s))</button><p class="suave" style="margin:4px 0">As diferentes são anuladas (ficam no histórico) e entram de novo com o valor do papel; as que faltam entram. "Só no sistema" não é mexido.</p>` : "")
-    + (acertar && !lancar.length ? `<p class="ok"><b>✓ O sistema já está igual ao fechamento.</b></p>` : "") + html;
+    + (acertar && !lancar.length && papel.length ? `<p class="ok"><b>✓ O sistema já está igual ao fechamento (${papel.length} notas, ${reais(papel.reduce((t, x) => t + x.valor, 0))}).</b></p>` : "")
+    + (!papel.length ? `<p class="msg-erro">Não li nenhuma nota do link. Peça um link novo ao Claude.</p>` : "") + html;
   const ok = folha.querySelector("#cf-ok");
   if (ok) ok.onclick = async () => {
     ok.disabled = true;
