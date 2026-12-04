@@ -1,0 +1,13 @@
+# Mostra só o resumo dos avisos no celular (quantas empresas, quantos enviados; sem nomes nem valores).
+name: Ver avisos no celular
+on: { workflow_dispatch: {} }
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ler registro
+        env: { CHAVE: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
+        run: |
+          printf '%s' "$CHAVE" > "$RUNNER_TEMP/c.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/c.json" --quiet
+          gcloud logging read 'resource.type="cloud_run_revision" AND (resource.labels.service_name="avisonotasmanha" OR resource.labels.service_name="avisonotastarde") AND timestamp>="2026-12-04T00:00:00Z"' --project madalenas-sistema --limit 40 --format='value(timestamp,severity,textPayload)' | grep -E "avisoNotas|Error|rror" | sed -E 's/faltam [0-9]+ //' | cut -c1-220
