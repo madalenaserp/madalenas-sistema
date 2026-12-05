@@ -129,7 +129,11 @@ async function mostrar() {
   const sd = {};
   for (const m of est) {
     const k = (l) => `${m.insumoId}|${l}`;
-    if (m.acao === "contagem") sd[k(m.local)] = m.qtd;
+    if (m.acao === "contagem") {
+      // Contagem às cegas não grava a diferença: calcula aqui, com o saldo de logo antes.
+      if (m.diferenca === undefined) m.diferenca = Math.round((m.qtd - (sd[k(m.local)] || 0)) * 1000) / 1000;
+      sd[k(m.local)] = m.qtd;
+    }
     else if (m.acao === "transferencia") { sd[k(m.de)] = (sd[k(m.de)] || 0) - m.qtd; sd[k(m.para)] = (sd[k(m.para)] || 0) + m.qtd; }
     else sd[k(m.local)] = (sd[k(m.local)] || 0) + (m.acao === "entrada" ? 1 : -1) * m.qtd;
   }

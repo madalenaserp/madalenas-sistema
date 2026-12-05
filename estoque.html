@@ -182,7 +182,18 @@ function ligaCodigo(id, achou) {
 async function movimentos() {
   const regs = (await listarEntre("estoque", "data", "2000-01-01", "9999-12-31")).sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
   const canc = Object.fromEntries(regs.filter((r) => r.tipo === "cancelamento").map((r) => [r.refId, r]));
-  return regs.filter((r) => r.tipo === "mov").map((r) => ({ ...r, cancelamento: canc[r.id] }));
+  const movs = regs.filter((r) => r.tipo === "mov").map((r) => ({ ...r, cancelamento: canc[r.id] }));
+  // Contagem às cegas (feita por quem só conta) não grava "esperado" nem "diferença": calculamos aqui, na leitura,
+  // com o saldo que existia logo antes dela (mesma conta de quando a contagem é feita com o saldo à vista).
+  const s = {}, k = (id, l) => `${id}|${l}`;
+  for (const m of movs.filter((m) => !m.cancelamento)) {
+    if (m.acao === "contagem") {
+      if (m.diferenca === undefined) { const antes = s[k(m.insumoId, m.local)] || 0; m.esperado = Math.round(antes * 1000) / 1000; m.diferenca = Math.round((m.qtd - antes) * 1000) / 1000; }
+      s[k(m.insumoId, m.local)] = m.qtd;
+    } else if (m.acao === "transferencia") { s[k(m.insumoId, m.de)] = (s[k(m.insumoId, m.de)] || 0) - m.qtd; s[k(m.insumoId, m.para)] = (s[k(m.insumoId, m.para)] || 0) + m.qtd; }
+    else s[k(m.insumoId, m.local)] = (s[k(m.insumoId, m.local)] || 0) + ACOES[m.acao].sinal * m.qtd;
+  }
+  return movs;
 }
 // Saldo por insumo e local: a última contagem vale como ponto de partida; depois soma entradas e tira saídas.
 function saldos(movs) {
