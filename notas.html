@@ -571,10 +571,10 @@ async function mostrarMes() {
     <p class="suave" style="font-size:13px">Confira com o relatório a prazo de cada empresa no Guappo antes de cobrar.</p>`
     : `<p class="suave">Nenhuma nota neste mês.</p>`;
   // Só a Daiane: enquanto os dados das empresas não estão na área protegida, aparece o botão para proteger (uma vez).
-  if (cobra && restritoOk && (!restritoExiste || abertoTemSigilo)) {
+  if (cobra && restritoOk && configOk && (!restritoExiste || abertoTemSigilo)) {
     const p = document.createElement("div"); p.className = "cartao"; p.style.marginBottom = "8px";
     p.innerHTML = `<b>🔒 Dados das empresas ainda abertos para a equipe</b><br><span class="suave">CNPJ, endereço e telefone das empresas. Toque para deixar só com você.</span><br>`;
-    const b = document.createElement("button"); b.className = "botao principal"; b.style.marginTop = "8px"; b.textContent = "Proteger dados das empresas"; b.onclick = folhaProteger;
+    const b = document.createElement("button"); b.className = "botao principal"; b.style.marginTop = "8px"; b.textContent = "Proteger dados das empresas"; b.onclick = () => exigirRestrito(folhaProteger);
     p.append(b); box.prepend(p);
   }
   // Botões de foto também aqui, porque a Daiane abre direto no Mês (18/11/2026).
@@ -638,12 +638,14 @@ function separarDados(lista) {
   return { aberto, restrito };
 }
 let dadosEmp = null;
+let configOk = false;     // conseguiu ler config/empresas (mesmo vazio)?
 let restritoOk = false;   // a Daiane conseguiu ler a área protegida (mesmo vazia)?
 let restritoExiste = false;
 let abertoTemSigilo = false; // config/empresas ainda guarda CNPJ/endereço (antes de proteger)
 async function carregarDadosEmp() {
   if (!dadosEmp) {
-    const c = await ler("config", "empresas").catch(() => null);
+    let c = null; configOk = false;
+    try { c = await ler("config", "empresas"); configOk = true; } catch (e) { console.error("config empresas", e); }
     let r = null; restritoOk = false;
     if (eu.papel === "dona") { try { r = await ler("restrito", "empresas"); restritoOk = true; } catch (e) { console.error("restrito", e); } }
     restritoExiste = !!r;
@@ -663,13 +665,13 @@ async function gravarDadosEmp(lista) {
 }
 // Antes de mexer nos dados sigilosos, confere se eles carregaram (sem internet, gravar apagaria o que está no servidor).
 async function exigirRestrito(fazer) {
-  if (!restritoOk) { dadosEmp = null; await carregarDadosEmp(); }
-  if (!restritoOk) return alert("Sem internet: os dados da empresa não carregaram. Tente de novo daqui a pouco.");
+  if (!restritoOk || !configOk) { dadosEmp = null; await carregarDadosEmp(); }
+  if (!restritoOk || !configOk) return alert("Sem internet: os dados da empresa não carregaram. Tente de novo daqui a pouco.");
   fazer();
 }
 // Botão que aparece só para a Daiane enquanto os dados ainda não estão protegidos.
 function folhaProteger() {
-  const linhas = Object.entries(dadosEmp).filter(([, e]) => e.razao || e.cnpj || e.endereco)
+  const linhas = Object.entries(dadosEmp || {}).filter(([, e]) => e.razao || e.cnpj || e.endereco)
     .map(([n, e]) => `<li><b>${esc(n)}</b>: ${e.razao ? "razão social" : ""}${e.cnpj ? " · CNPJ" : ""}${e.endereco ? " · endereço" : ""}</li>`).join("");
   folha.innerHTML = `<h2>🔒 Proteger dados das empresas</h2>
     <p>Hoje qualquer pessoa da equipe com login consegue ler estes dados. Ao confirmar, eles passam para uma área que <b>só você</b> lê:</p>
@@ -681,7 +683,7 @@ function folhaProteger() {
   folha.querySelector("#pr-x").onclick = () => { fundo.hidden = true; };
   folha.querySelector("#pr-ok").onclick = async (ev) => {
     ev.target.disabled = true;
-    try { await gravarDadosEmp(dadosEmp); dadosEmp = null; await carregarDadosEmp(); fundo.hidden = true; mostrarMes(); alert("Pronto: os dados das empresas agora só aparecem para você."); }
+    try { if (!dadosEmp) await carregarDadosEmp(); if (!restritoOk || !configOk) throw new Error("sem internet"); await gravarDadosEmp(dadosEmp); dadosEmp = null; await carregarDadosEmp(); fundo.hidden = true; mostrarMes(); alert("Pronto: os dados das empresas agora só aparecem para você."); }
     catch (e) { console.error(e); folha.querySelector("#pr-x2").textContent = "Não consegui proteger. Verifique a internet e tente de novo."; ev.target.disabled = false; }
   };
   fundo.hidden = false;
@@ -711,7 +713,7 @@ function folhaDadosEmpresa(nome) {
   folha.querySelector("#de-x").onclick = () => { fundo.hidden = true; };
   folha.querySelector("#de-ok").onclick = async (ev) => {
     ev.target.disabled = true;
-    const novo = { ...dadosEmp, [nome]: { razao: folha.querySelector("#de-r").value.trim(), fantasia: folha.querySelector("#de-f").value.trim(), cnpj: folha.querySelector("#de-c").value.trim(), endereco: folha.querySelector("#de-e").value.trim(), corte: Math.min(28, Math.max(0, parseInt(folha.querySelector("#de-k").value, 10) || 0)),
+    const novo = { ...dadosEmp, [nome]: { ...(dadosEmp[nome] || {}), razao: folha.querySelector("#de-r").value.trim(), fantasia: folha.querySelector("#de-f").value.trim(), cnpj: folha.querySelector("#de-c").value.trim(), endereco: folha.querySelector("#de-e").value.trim(), corte: Math.min(28, Math.max(0, parseInt(folha.querySelector("#de-k").value, 10) || 0)),
       setores: folha.querySelector("#de-s").value.split(",").map((x) => x.trim()).filter(Boolean) } };
     try { await gravarDadosEmp(novo); dadosEmp = null; await carregarDadosEmp(); fundo.hidden = true; mostrarMes(); }
     catch { folha.querySelector("#de-x2").textContent = "Não consegui salvar."; ev.target.disabled = false; }
@@ -821,7 +823,7 @@ function folhaPagamento(x, mes) {
 async function lerItensDeNovo(n) {
   const f = await ler("notas_fotos", n.fotoId);
   if (!f?.foto) throw new Error("a foto não foi encontrada");
-  const ia = await import("./js/ia.js?v=10");
+  const ia = await import("./js/ia.js?v=11");
   const r = await Promise.race([ia.lerComprovanteIA(await menorParaIA(f.foto), EMPRESAS), new Promise((_, no) => setTimeout(() => no(new Error("a IA demorou mais de 48s")), 48000))]);
   if (!r?.itens?.length) throw new Error("a IA não achou itens na foto");
   return r;

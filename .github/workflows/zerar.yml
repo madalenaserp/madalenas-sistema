@@ -1,10 +1,12 @@
 # Ação MANUAL para apagar o TESTE DE UM DIA. Só a Daiane (Daiane, 05/12/2026):
 # - só roda quando quem dispara é a dona do repositório;
 # - fica parada no "Environment" zerar até a Daiane aprovar no GitHub;
-# - pede o dia (AAAA-MM-DD) e a palavra APAGAR;
+# - pede o dia (AAAA-MM-DD) e CONTAR (só mostra quanto sairia) ou APAGAR;
 # - antes de apagar, guarda cópia de tudo na "lixeira" (só a Daiane lê) e registra quem rodou em "zerar_registro".
 # Nunca mexe em logins, folha, cobranças, cadastros nem históricos.
-# IMPORTANTE: o Environment "zerar" (com a Daiane como aprovadora) precisa existir ANTES de este arquivo ir para a main.
+# IMPORTANTE: o Environment "zerar" (com a Daiane como aprovadora) precisa existir ANTES de este arquivo ir para a main:
+# se ele não existir, o GitHub cria sozinho, SEM aprovação, e o zerar roda direto. No Environment, deixe a
+# autoaprovação permitida (é a própria Daiane quem dispara e aprova) e libere só a branch main.
 name: Zerar teste de um dia
 on:
   workflow_dispatch:
@@ -13,13 +15,13 @@ on:
         description: "Dia do teste (AAAA-MM-DD)"
         required: true
       confirmar:
-        description: "Escreva APAGAR para confirmar"
+        description: "Escreva CONTAR (só mostra quanto sairia) ou APAGAR (apaga, com cópia na lixeira)"
         required: true
 permissions:
   contents: read
 jobs:
   zerar:
-    if: github.actor == github.repository_owner
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     environment: zerar
     steps:
@@ -28,7 +30,7 @@ jobs:
           DIA: ${{ inputs.dia }}
           CONFIRMAR: ${{ inputs.confirmar }}
         run: |
-          [ "$CONFIRMAR" = "APAGAR" ] || { echo "Confirmação errada: nada foi apagado."; exit 1; }
+          [ "$CONFIRMAR" = "APAGAR" ] || [ "$CONFIRMAR" = "CONTAR" ] || { echo "Confirmação errada (use CONTAR ou APAGAR): nada foi apagado."; exit 1; }
           echo "$DIA" | grep -Eq '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' || { echo "Dia inválido (use AAAA-MM-DD): nada foi apagado."; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
