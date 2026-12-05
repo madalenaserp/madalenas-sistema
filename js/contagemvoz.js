@@ -11,6 +11,7 @@ export const semAcento = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ
 // Deixa o texto simples: minúsculo, sem acento, "1,5L" vira "1.5 l", sem pontuação.
 export function normalizar(t) {
   let s = semAcento(t);
+  s = s.replace(/(?<![\d.])(\d{1,3})\.(\d{3})(?![\d.])/g, "$1$2");   // "1.000" (como o Chrome escreve mil) vira 1000
   s = s.replace(/(\d)[,.](\d)/g, "$1.$2");
   s = s.replace(/(\d)([a-z])/g, "$1 $2").replace(/([a-z])(\d)/g, "$1 $2");
   s = s.replace(/[^a-z0-9.\s]/g, " ");
@@ -100,6 +101,41 @@ export function entender(frase) {
     }
   }
   return { bruto, codigo, qtd, duzia, unidadeFalada, termo: resto.join(" ") };
+}
+
+// Compra sem nota falada: "dez quilos de tomate, 85 reais, Ceasa" -> { qtd: 10, unidadeFalada: "kg", termo: "tomate", total: 85, onde: "Ceasa" }
+// (total = o que foi pago por tudo; onde = Ceasa, Feira, Atacado... se foi dito). Nada aqui grava.
+const ONDE = { ceasa: "Ceasa", feira: "Feira", atacado: "Atacado", atacadao: "Atacado", mercado: "Outro", fornecedor: "Fornecedor" };
+const LIGACAO = new Set(["por", "pago", "paguei", "custou", "na", "no", "em", "da", "do", "de", "a"]);
+export function entenderCompra(frase) {
+  let t = normalizar(frase).split(" ").filter(Boolean);
+  let total = null, onde = "";
+  // lugar da compra
+  const k = t.findIndex((x) => x in ONDE);
+  if (k >= 0) { onde = ONDE[t[k]]; t.splice(k, 1); if (LIGACAO.has(t[k - 1])) t.splice(k - 1, 1); }
+  // valor: "85 reais", "oitenta e cinco reais", "r$ 85,50"
+  const r = t.findIndex((x) => x === "reais" || x === "real" || x === "conto" || x === "contos");
+  let porUnidade = false;
+  const tiraValor = (i, fim, valor) => {
+    total = valor;
+    // "e 50 centavos" e "o quilo / cada" logo depois do valor
+    if (t[fim] === "e") { const c = lerNumero(t, fim + 1); if (c && /^centavo/.test(t[c.fim] || "")) { total += c.valor / 100; fim = c.fim + 1; } }
+    const prox = t.slice(fim, fim + 3).join(" ");
+    const m = /^(cada|(?:o|a|por|no|na) (?:quilo|quilos|kg|litro|litros|unidade|un|pacote|caixa|saco|maco|duzia))/.exec(prox);
+    if (m) { porUnidade = true; fim += m[1] === "cada" ? 1 : 2; }
+    if (LIGACAO.has(t[i - 1])) i -= 1;
+    t.splice(i, fim - i);
+  };
+  if (r > 0) {
+    for (let i = 0; i < r; i++) { const n = lerNumero(t, i); if (n && n.fim === r) { tiraValor(i, r + 1, n.valor); break; } }
+  } else {
+    const rs = t.findIndex((x, i) => x === "r" && lerNumero(t, i + 1));
+    if (rs >= 0) { const n = lerNumero(t, rs + 1); tiraValor(rs, n.fim, n.valor); }
+  }
+  while (t.length && LIGACAO.has(t[t.length - 1]) && t[t.length - 1] !== "de") t.pop();
+  const e = entender(t.join(" "));
+  if (porUnidade && total != null && e.qtd > 0) total = Math.round(total * e.qtd * 100) / 100;   // "8 reais o quilo" x 10 quilos
+  return { bruto: String(frase ?? "").trim(), qtd: e.qtd, duzia: e.duzia, unidadeFalada: e.unidadeFalada, termo: e.termo, total, onde, porUnidade };
 }
 
 // Avisos para a pessoa conferir antes de entrar na lista (quando há aviso, nada entra sozinho).

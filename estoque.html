@@ -100,6 +100,8 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const numero = (t) => { t = String(t ?? "").trim(); return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); };
 const n = (v) => String(Math.round(v * 1000) / 1000).replace(".", ",");
 const reais = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Valor em reais digitado: "1.250" (ponto + 3 dígitos, sem vírgula) é mil duzentos e cinquenta, não 1,25.
+const valorReais = (t) => { t = String(t ?? "").trim(); return /^\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, "")) : numero(t); };
 const agora = () => new Date().toTimeString().slice(0, 5);
 const localPadrao = eu.setor === "Confeitaria" ? "Confeitaria" : "Panificadora";
 const ACOES = {
@@ -243,17 +245,22 @@ async function abaSaldo() {
 
 /* ---------- Registrar ---------- */
 function abaMov() {
-  if (!lanca) { sec.innerHTML = `<p class="suave">Você só acompanha o estoque.</p>`; return; }
-  sec.innerHTML = `<div class="acoes-est">${Object.entries(ACOES).filter(([, a]) => !a.escondido).map(([k, a]) => `<button data-a="${k}"><b>${a.nome}</b><span class="suave">${a.desc}</span></button>`).join("")}</div>`;
+  // O gestor (Fábio) só registra COMPRAS (com nota ou sem nota): o resto do estoque ele só olha.
+  const soCompras = !lanca && eu.papel === "gestor";
+  if (!lanca && !soCompras) { sec.innerHTML = `<p class="suave">Você só acompanha o estoque.</p>`; return; }
+  const botoes = Object.entries(ACOES).filter(([k, a]) => !a.escondido && (!soCompras || k === "entrada")).map(([k, a]) => `<button data-a="${k}"><b>${a.nome}</b><span class="suave">${a.desc}</span></button>`);
+  botoes.splice(1, 0, `<button data-a="semnota"><b>🧾 Compra sem nota</b><span class="suave">Ceasa, feira: fale o item e o valor, ou fotografe o recibo</span></button>`);
+  sec.innerHTML = `<div class="acoes-est">${botoes.join("")}</div>`;
   // "Chegou compra" começa pela foto da nota (uma foto só); dá para preencher à mão se a leitura não der certo.
-  sec.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => (b.dataset.a === "contagem" ? contagem() : b.dataset.a === "entrada" ? lerNota() : formulario(b.dataset.a))));
+  sec.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => (b.dataset.a === "contagem" ? contagem() : b.dataset.a === "semnota" ? compraSemNota() : b.dataset.a === "entrada" ? lerNota() : formulario(b.dataset.a))));
 }
 const fundo = document.getElementById("fundo");
 const folha = document.getElementById("folha");
-fundo.onclick = (e) => { if (e.target === fundo) { vozParar(); fundo.hidden = true; } };
+let compraParar = null;   // desliga o microfone da "Compra sem nota", se estiver aberta
+fundo.onclick = (e) => { if (e.target === fundo) { vozParar(); compraParar?.(); compraParar = null; fundo.hidden = true; } };
 const grupo = (id, lista, sel) => `<div class="opcoes" id="${id}">${lista.map((x) => `<button type="button" data-v="${esc(x)}" aria-pressed="${x === sel}">${esc(x)}</button>`).join("")}</div>`;
 const ligaGrupo = (id, fn) => { const g = folha.querySelector(id); g.onclick = (e) => { const v = e.target.closest("button")?.dataset.v; if (!v) return; g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); fn(v); }; };
-const selInsumo = () => `<select id="m-ins" class="sel"><option value="">${INSUMOS.length ? "Escolha o insumo" : "Nenhum item ainda: toque em + Item novo"}</option>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<option value="${esc(i.id)}">${esc(i.nome)} (${esc(i.unidade)})</option>`).join("")}<option value="__novo">+ Item novo (não está na lista)</option></select>`;
+const selInsumo = () => `<select id="m-ins" class="sel"><option value="">${INSUMOS.length ? "Escolha o insumo" : lanca ? "Nenhum item ainda: toque em + Item novo" : "Nenhum item na lista: peça à Daiane para cadastrar"}</option>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<option value="${esc(i.id)}">${esc(i.nome)} (${esc(i.unidade)})</option>`).join("")}${lanca ? `<option value="__novo">+ Item novo (não está na lista)</option>` : ""}</select>`;
 
 function formulario(acao, fotoPronta = null) {
   const a = ACOES[acao];
@@ -372,7 +379,7 @@ async function lerNota() {
       if (fornLido && folha.querySelector("#l-forn")) folha.querySelector("#l-forn").value = fornLido;
     } catch (err) { prog.textContent = "O leitor não funcionou agora. Toque em \"Preencher à mão\"."; console.error(err); }
   };
-  const opcoesIns = (sel) => `<option value="">— não é do estoque —</option>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<option value="${esc(i.id)}" ${i.id === sel ? "selected" : ""}>${esc(i.nome)} (${esc(i.unidade)})</option>`).join("")}<option value="__novo">+ Criar item novo com este nome</option>`;
+  const opcoesIns = (sel) => `<option value="">— não é do estoque —</option>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<option value="${esc(i.id)}" ${i.id === sel ? "selected" : ""}>${esc(i.nome)} (${esc(i.unidade)})</option>`).join("")}${lanca ? `<option value="__novo">+ Criar item novo com este nome</option>` : ""}`;
   function desenharItens(texto) {
     const box = folha.querySelector("#l-itens");
     if (!itens.length) { box.innerHTML = `<details><summary class="suave">Ver o texto que o leitor entendeu</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(texto)}</pre></details>`; return; }
@@ -417,6 +424,147 @@ async function lerNota() {
   }
 }
 
+/* ---------- Compra sem nota (Ceasa, feira...) ---------- */
+// Por voz ("dez quilos de tomate, 85 reais, Ceasa") ou pela foto do recibo. Cada item aparece numa fichinha para conferir
+// (insumo, quantidade e valor pago) e só vira entrada de estoque depois de "Conferi: salvar compra".
+async function compraSemNota() {
+  const ONDES = ["Ceasa", "Feira", "Atacado", "Fornecedor", "Outro"];
+  let urlFoto = null, itens = [], local = localPadrao, onde = "Ceasa", salvaFotoId = null;
+  let V; try { V = await import("./js/contagemvoz.js?v=3"); } catch { return alert("Sem internet para abrir a compra sem nota. Tente de novo daqui a pouco."); }
+  const campoCss = "font-size:16px;padding:8px;border:1px solid var(--linha);border-radius:8px;width:100%;box-sizing:border-box";
+  folha.innerHTML = `<h2>Compra sem nota</h2>
+    <p class="suave" style="margin:0;font-size:13px">Para o que não veio com nota fiscal (Ceasa, feira...). Fale ou fotografe o recibo: você <b>confere tudo</b> antes de salvar.</p>
+    <label class="rot">Onde comprou</label>${grupo("s-onde", ONDES, onde)}
+    <input type="text" id="s-forn" autocomplete="off" placeholder="Nome de quem vendeu (opcional)" style="${campoCss}">
+    <button class="botao principal" id="s-mic" style="text-align:center">🎤 Falar um item <small>“dez quilos de tomate, 85 reais”</small></button>
+    <p id="s-voz" class="suave" style="margin:0;font-size:13px" aria-live="polite"></p>
+    <label class="camera" id="s-cam" style="padding:12px">📷 <span>Foto do recibo (o sistema sugere, você confere; opcional)</span><input type="file" accept="image/*" capture="environment"></label>
+    <p id="s-prog" class="suave" style="margin:0;font-size:13px"></p>
+    <div id="s-itens"></div>
+    <button class="botao" id="s-mao" style="text-align:center">+ Item à mão</button>
+    <label class="rot">Onde guardou</label>${grupo("s-local", LOCAIS, local)}
+    <p class="msg-erro" id="s-e"></p>
+    <button class="botao principal" id="s-ok">Conferi: salvar compra</button>
+    <button class="botao" id="s-x" style="text-align:center;border:none">Cancelar</button>`;
+  fundo.hidden = false;
+  ligaGrupo("#s-onde", (v) => { onde = v; });
+  ligaGrupo("#s-local", (v) => { local = v; });
+  const msgVoz = (t) => { folha.querySelector("#s-voz").textContent = t; };
+  let rec = null;
+  const parar = () => { const r = rec; rec = null; try { r?.abort(); } catch {} };
+  compraParar = parar;
+  folha.querySelector("#s-x").onclick = () => { parar(); fundo.hidden = true; };
+
+  const opcoes = (sel) => `<option value="">— escolha o item —</option>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<option value="${esc(i.id)}" ${i.id === sel ? "selected" : ""}>${esc(i.nome)} (${esc(i.unidade)})</option>`).join("")}${lanca ? `<option value="__novo">+ Criar item novo</option>` : ""}`;
+  function desenhar() {
+    const box = folha.querySelector("#s-itens");
+    box.innerHTML = itens.map((it, k) => `<div class="cartao" style="padding:10px;margin:6px 0;display:flex;flex-direction:column;gap:6px" data-k="${k}">
+        <span class="suave" style="font-size:13px">${esc(it.origem)}: <b>${esc(it.descricao)}</b>${it.onde ? ` · comprado em ${esc(it.onde)}` : ""}</span>
+        ${it.aviso ? `<span style="font-size:13px;color:var(--alerta)">⚠ ${esc(it.aviso)}</span>` : ""}
+        <select class="sel" data-f="insumoId">${opcoes(it.insumoId)}</select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <label class="suave" style="font-size:12px">Quantidade<input data-f="qtd" inputmode="decimal" value="${it.qtd ? n(it.qtd) : ""}" style="${campoCss}"></label>
+          <label class="suave" style="font-size:12px">Valor pago (R$)<input data-f="total" inputmode="decimal" value="${it.total ? String(it.total.toFixed(2)).replace(".", ",") : ""}" style="${campoCss}"></label></div>
+        <button type="button" class="botao" data-rm style="text-align:center;border:none">Tirar este item</button></div>`).join("");
+    box.querySelectorAll("[data-k]").forEach((c) => {
+      const it = itens[c.dataset.k];
+      c.querySelectorAll("[data-f]").forEach((el) => (el.oninput = el.onchange = async () => {
+        if (el.dataset.f === "insumoId") {
+          if (el.value === "__novo") { const novo = await pedirItemNovo(it.descricao); it.insumoId = novo ? novo.id : ""; return desenhar(); }
+          it.insumoId = el.value;
+          if (it.insumoId && it.termo) vozLembra(V.chaveFala(it.termo), it.insumoId);   // aprende para a próxima vez
+        } else it[el.dataset.f] = el.dataset.f === "total" ? valorReais(el.value) : numero(el.value);
+      }));
+      c.querySelector("[data-rm]").onclick = () => { itens.splice(Number(c.dataset.k), 1); desenhar(); };
+    });
+  }
+  const novoItem = (o) => { itens.push({ origem: "Item", descricao: "", insumoId: "", qtd: 0, total: 0, aviso: "", termo: "", ...o }); desenhar(); };
+  folha.querySelector("#s-mao").onclick = () => novoItem({ origem: "Item à mão", descricao: "digite abaixo" });
+
+  // Voz: um item por toque.
+  const SRc = pegaSR();
+  const mic = folha.querySelector("#s-mic");
+  if (!SRc) mic.hidden = true;
+  mic.onclick = () => {
+    if (rec) return parar();
+    rec = new SRc(); const meu = rec; rec.lang = "pt-BR"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+    rec.onstart = () => { mic.innerHTML = `🎤 Ouvindo… <small>fale agora</small>`; };
+    rec.onresult = (ev) => {
+      if (meu !== rec) return;
+      const r = ev.results[ev.results.length - 1], t = r[0].transcript;
+      if (!r.isFinal) return msgVoz(`Ouvindo: ${t}`);
+      msgVoz(`Ouvi: “${t}”`); itemFalado(t);
+    };
+    rec.onerror = (ev) => { if (meu !== rec) return; msgVoz({ "not-allowed": "O microfone não foi liberado. Toque no cadeado do navegador e permita o microfone.", "service-not-allowed": "O microfone não foi liberado.", "audio-capture": "Não achei o microfone neste celular.", "network": "Sem internet para entender a voz. Use \"+ Item à mão\".", "no-speech": "Não ouvi nada. Toque e fale de novo." }[ev.error] || "Não consegui ouvir. Tente de novo."); };
+    rec.onend = () => { if (meu === rec) rec = null; mic.innerHTML = `🎤 Falar um item <small>“dez quilos de tomate, 85 reais”</small>`; };
+    try { rec.start(); } catch { rec = null; }
+  };
+  function itemFalado(frase) {
+    const e = V.entenderCompra(frase);
+    if (e.qtd == null || !e.termo) return msgVoz(`Ouvi “${frase}”, mas não entendi. Diga assim: “dez quilos de tomate, 85 reais”.`);
+    if (e.onde) folha.querySelector(`#s-onde [data-v="${e.onde}"]`)?.click();
+    const idx = V.indexar(INSUMOS.map((i) => ({ c: i.id, n: i.nome, u: i.unidade, b: "" })));
+    const ach = V.buscar(idx, e.termo), pos = V.decidir(ach, vozMem(), e.termo), p = pos >= 0 ? ach[pos].p : null;
+    const av = [];
+    if (e.duzia) av.push(`você falou "dúzia": ficou ${V.fmt(e.qtd)} unidades`);
+    if (p) {
+      const pal = V.semAcento(p.u).split(/[^a-z0-9]+/).filter(Boolean), f = e.unidadeFalada;
+      if (f && !pal.some((w) => w === f || w.replace(/s$/, "") === f.replace(/s$/, ""))) av.push(`você falou "${f}", mas este item é contado em ${p.u}`);
+    } else av.push(ach.length ? "não tenho certeza de qual item é: escolha na lista" : `não achei “${e.termo}” na lista: escolha o item`);
+    if (e.qtd >= 100) av.push("quantidade alta");
+    if (e.porUnidade && e.total > 0) av.push(`você falou o preço de cada: o total ficou ${reais(e.total)}`);
+    if (!(e.total > 0)) av.push("não ouvi o valor: digite quanto pagou");
+    novoItem({ origem: "Ouvi", descricao: frase, insumoId: p ? p.c : "", qtd: e.qtd, total: e.total || 0, aviso: av.join("; "), termo: e.termo, onde: e.onde });
+  }
+
+  // Foto do recibo.
+  folha.querySelector("#s-cam input").onchange = async (ev) => {
+    const f = ev.target.files[0]; if (!f) return; ev.target.value = "";
+    const prog = folha.querySelector("#s-prog");
+    try {
+      urlFoto = await reduzir(f);
+      folha.querySelector("#s-cam").innerHTML = `<img src="${urlFoto}" alt="Recibo" style="max-height:140px"><span>Foto guardada. Toque para trocar.</span><input type="file" accept="image/*" capture="environment">`;
+      const ia = await import("./js/ia.js");
+      if (!ia.iaDisponivel) return (prog.textContent = "A leitura da foto só funciona no sistema de verdade. A foto fica guardada; fale os itens ou toque em + Item à mão.");
+      const parar2 = relogio(prog, "Lendo o recibo (até 1 minuto e meio, não feche a tela)…");
+      const r = await ia.lerNotaIA(await reduzir(f, 2000, 2000000), INSUMOS).finally(parar2);
+      if (!r.itens.length) return (prog.textContent = "Não consegui ler itens nesta foto. A foto fica guardada; fale os itens ou toque em + Item à mão.");
+      for (const it of r.itens) novoItem({ origem: "No recibo", descricao: it.descricao, insumoId: it.insumoId, qtd: it.qtd, total: it.total > 0 ? it.total : Math.round(it.qtd * it.preco * 100) / 100, conteudo: it.conteudo, base: it.base });
+      if (r.fornecedor && !folha.querySelector("#s-forn").value) folha.querySelector("#s-forn").value = r.fornecedor;
+      prog.innerHTML = `Achei <b>${r.itens.length}</b> item(ns). <b>Confira cada um</b> antes de salvar.`;
+    } catch (err) { console.error(err); folha.querySelector("#s-prog").textContent = "Não consegui ler a foto agora. Ela fica guardada; fale os itens ou toque em + Item à mão."; }
+  };
+
+  folha.querySelector("#s-ok").onclick = async (ev) => {
+    const erro = folha.querySelector("#s-e");
+    if (!itens.length) return (erro.textContent = "Coloque pelo menos um item (fale, fotografe ou toque em + Item à mão).");
+    if (itens.some((it) => !it.insumoId || it.insumoId === "__novo")) return (erro.textContent = "Tem item sem o insumo escolhido. Escolha na lista ou toque em Tirar este item.");
+    if (itens.some((it) => !(it.qtd > 0))) return (erro.textContent = "Tem item sem quantidade.");
+    if (itens.some((it) => !(it.total > 0))) return (erro.textContent = "Tem item sem o valor pago.");
+    if (itens.some((it) => it.total / it.qtd < 0.01)) return (erro.textContent = "Tem item com valor pago pequeno demais para a quantidade. Confira a quantidade e o valor.");
+    // Preço de cada muito diferente da última compra daquele item: pede para conferir (quantidade ou valor podem estar errados).
+    try {
+      const cuF = custos(await movimentos());
+      const estranhos = itens.filter((it) => { const u = cuF(it.insumoId)?.ultimo; const p = it.total / it.qtd; return !it.salvo && u > 0 && (p > u * 4 || p < u / 4); })
+        .map((it) => `${ins(it.insumoId).nome}: ${reais(it.total / it.qtd)} cada (última compra ${reais(cuF(it.insumoId).ultimo)})`);
+      if (estranhos.length && !confirm(`Estes preços estão bem diferentes da última compra:\n\n${estranhos.join("\n")}\n\nA quantidade e o valor estão certos?`)) return;
+    } catch { /* sem histórico para comparar: segue */ }
+    ev.target.disabled = true; parar();
+    const nome = folha.querySelector("#s-forn").value.trim(), fornDe = (o) => (nome ? `${o} — ${nome}` : o);
+    try {
+      const d = hoje();
+      const base = { data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() };
+      // Se a internet cair no meio, o que já foi gravado fica marcado (salvo) e não entra de novo ao tentar outra vez.
+      const fotoId = salvaFotoId || (urlFoto ? (salvaFotoId = await acrescentar("estoque_fotos", { ...base, foto: urlFoto })) : null);
+      for (const it of itens) if (!it.salvo) { await acrescentar("estoque", { ...base, criadoEm: new Date().toISOString(), tipo: "mov", acao: "entrada", insumoId: it.insumoId, nome: ins(it.insumoId).nome, unidade: ins(it.insumoId).unidade,
+        qtd: it.qtd, local, de: null, para: null, preco: Math.round((it.total / it.qtd) * 100) / 100, totalPago: Math.round(it.total * 100) / 100, fornecedor: fornDe(it.onde || onde), semNota: true, origemCompra: it.onde || onde,
+        obs: `Sem nota (${it.origem === "Ouvi" ? "voz" : it.origem === "No recibo" ? "recibo" : "à mão"}): ${it.descricao}`, fotoId, codigo: null,
+        conteudo: it.conteudo > 0 ? it.conteudo : null, base: it.conteudo > 0 ? it.base || "kg" : null }); it.salvo = true; }
+      compraParar = null; fundo.hidden = true; ir("hist");
+    } catch { const ja = itens.filter((it) => it.salvo).length; erro.textContent = `Não consegui salvar tudo${ja ? ` (${ja} de ${itens.length} já ficaram salvos)` : ""}. Verifique a internet e toque de novo: o que já foi salvo não repete.`; ev.target.disabled = false; }
+  };
+}
+
 // Mostra os segundos passando enquanto a IA trabalha (para ninguém achar que travou).
 function relogio(el, texto) { const t0 = Date.now(); el.textContent = `${texto} 0s`; const id = setInterval(() => (el.textContent = `${texto} ${Math.round((Date.now() - t0) / 1000)}s`), 1000); return () => clearInterval(id); }
 const motivoIA = (ia, err) => `(${ia.etapa ? `parou em: ${ia.etapa}; ` : ""}${String(err?.message || err).slice(0, 80)})`;
@@ -447,7 +595,7 @@ function vozPreencher(id, qtd, falado, aviso = "") {
   folha.querySelector("#c-op").innerHTML = "";
 }
 async function vozProcessar(textos) {
-  const V = await import("./js/contagemvoz.js?v=1");
+  const V = await import("./js/contagemvoz.js?v=3");
   const idx = V.indexar(INSUMOS.map((i) => ({ c: i.id, n: i.nome, u: i.unidade, b: "" })));
   const op = folha.querySelector("#c-op"); op.innerHTML = "";
   // Só um número ("três"): vale para o último item preenchido ou tocado.
@@ -605,7 +753,7 @@ async function abaHist() {
       const onde = m.acao === "transferencia" ? `${m.de} → ${m.para}` : m.local;
       div.innerHTML = `${m.fotoId ? `<img data-foto="${esc(m.fotoId)}" alt="Nota">` : ""}<div class="info">
         <span class="prod">${esc(ACOES[m.acao].nome)}: ${esc(m.nome)} · ${n(m.qtd)} ${esc(m.unidade)}</span>
-        <span>${esc(onde)}${m.preco ? ` · ${reais(m.preco)} cada = <b>${reais(m.preco * m.qtd)}</b> · ${esc(m.fornecedor)}` : ""}</span>
+        <span>${esc(onde)}${m.preco ? ` · ${reais(m.preco)} cada = <b>${reais(m.preco * m.qtd)}</b> · ${esc(m.fornecedor)}${m.semNota ? " · <b>sem nota</b>" : ""}` : ""}</span>
         ${m.acao === "contagem" && m.diferenca ? `<span><span class="selo ${Math.abs(m.diferenca) > 0 ? "alerta" : "ok"}" style="margin-left:0">diferença ${m.diferenca > 0 ? "+" : ""}${n(m.diferenca)} (esperado ${n(m.esperado)})</span></span>` : ""}
         ${m.obs ? `<span class="suave">${esc(m.obs)}</span>` : ""}
         <span class="suave">${esc(m.registradoPor)} às ${esc(m.hora)}</span>
