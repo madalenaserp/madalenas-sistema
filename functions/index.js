@@ -143,3 +143,14 @@ async function avisar(periodo) {
 const AGENDA = { timeZone: "America/Sao_Paulo", region: "southamerica-east1", retryCount: 0 };
 exports.avisoNotasManha = onSchedule({ ...AGENDA, schedule: "0 14 * * *" }, () => avisar("manha"));
 exports.avisoNotasTarde = onSchedule({ ...AGENDA, schedule: "0 18 * * *" }, () => avisar("tarde"));
+
+// Aviso de teste: manda para os celulares de quem pediu (botão na tela inicial).
+exports.testarAviso = onCall({ region: "southamerica-east1", maxInstances: 2 }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Entre no sistema primeiro.");
+  const q = await admin.firestore().collection("celulares").where("uid", "==", req.auth.uid).get();
+  const tokens = q.docs.map((x) => x.id);
+  if (!tokens.length) return { celulares: 0, enviados: 0 };
+  const r = await admin.messaging().sendEachForMulticast({ tokens, data: { title: "🔔 Teste do aviso", body: "Se você está vendo isto, os avisos de nota sem foto vão chegar neste celular.", url: "turno.html", tag: "teste" }, webpush: { headers: { Urgency: "high", TTL: "600" } } });
+  console.log("testarAviso", { celulares: tokens.length, enviados: r.successCount, erros: r.responses.filter((x) => !x.success).map((x) => x.error?.code) });
+  return { celulares: tokens.length, enviados: r.successCount };
+});

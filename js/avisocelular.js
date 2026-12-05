@@ -31,7 +31,24 @@ export async function ativar(eu) {
 
 // Cartão na tela inicial: aparece até a pessoa ativar neste aparelho.
 export function desenharCartao(el, eu) {
-  if (jaAtivo()) { el.hidden = true; return; }
+  if (jaAtivo()) {
+    // Já ativado: um botão pequeno para testar se o aviso chega.
+    el.className = ""; el.style.textAlign = "center";
+    el.innerHTML = `<button type="button" class="botao" style="padding:6px 12px;font-size:14px">🔔 Mandar aviso de teste para este celular</button><p class="suave" id="ac-msg" style="margin:4px 0 0"></p>`;
+    const b = el.querySelector("button");
+    b.onclick = async () => {
+      b.disabled = true; const m = el.querySelector("#ac-msg"); m.textContent = "Mandando…";
+      try {
+        const { firebase } = await import("./firebase.js"); const fb = await firebase();
+        const resp = await fetch("https://southamerica-east1-madalenas-sistema.cloudfunctions.net/testarAviso", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await fb.conta.currentUser.getIdToken()}` }, body: JSON.stringify({ data: {} }) });
+        const j = await resp.json(); if (!j.result) throw new Error(j.error?.message || resp.status);
+        m.textContent = j.result.enviados ? "Mandei. Deve chegar em alguns segundos (bloqueie a tela para ver)." : "Este celular não está registrado. Toque em ativar de novo.";
+        if (!j.result.enviados) { try { localStorage.removeItem(CHAVE_LOCAL); } catch {} setTimeout(() => desenharCartao(el, eu), 2500); }
+      } catch (e) { m.textContent = `Não consegui mandar (${String(e?.message || e).slice(0, 80)}).`; }
+      b.disabled = false;
+    };
+    el.hidden = false; return;
+  }
   if (!suportado && !(ehIphone && !instalado)) { el.hidden = true; return; }
   el.className = "cartao";
   el.innerHTML = ehIphone && !instalado
