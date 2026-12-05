@@ -125,6 +125,12 @@ async function celularesDaEquipe() {
   }
   return cel;
 }
+// Notificação com título e texto (o iPhone precisa disso; só "dados" o Safari pode não mostrar).
+const SITE = "https://madalenaserp.github.io/madalenas-sistema/";
+const mensagem = (title, body, url, tag, ttl) => ({
+  data: { title, body, url, tag },
+  webpush: { headers: { Urgency: "high", TTL: String(ttl) }, notification: { title, body, icon: SITE + "icone-192.png", tag }, fcmOptions: { link: SITE + url } },
+});
 async function avisar(periodo) {
   const faltam = await faltamNoPeriodo(periodo);
   if (!faltam.length) return console.log("avisoNotas", periodo, "nada faltando");
@@ -133,8 +139,7 @@ async function avisar(periodo) {
   const lista = faltam.length <= 3 ? faltam.join(", ") : `${faltam.slice(0, 3).join(", ")} e mais ${faltam.length - 3}`;
   const r = await admin.messaging().sendEachForMulticast({
     tokens,
-    data: { title: `📷 Nota sem foto: ${faltam.length} empresa(s)`, body: `${lista}. Tire a foto ou marque "Não comprou hoje".`, url: "notas.html", tag: `notas-${periodo}` },
-    webpush: { headers: { Urgency: "high", TTL: "3600" } },
+    ...mensagem(`📷 Nota sem foto: ${faltam.length} empresa(s)`, `${lista}. Tire a foto ou marque "Não comprou hoje".`, "notas.html", `notas-${periodo}`, 3600),
   });
   const ruins = r.responses.map((x, i) => (!x.success && /not-registered|invalid-registration|invalid-argument/.test(x.error?.code || "") ? tokens[i] : null)).filter(Boolean);
   await Promise.all(ruins.map((t) => admin.firestore().collection("celulares").doc(t).delete()));
@@ -150,7 +155,7 @@ exports.testarAviso = onCall({ region: "southamerica-east1", maxInstances: 2 }, 
   const q = await admin.firestore().collection("celulares").where("uid", "==", req.auth.uid).get();
   const tokens = q.docs.map((x) => x.id);
   if (!tokens.length) return { celulares: 0, enviados: 0 };
-  const r = await admin.messaging().sendEachForMulticast({ tokens, data: { title: "🔔 Teste do aviso", body: "Se você está vendo isto, os avisos de nota sem foto vão chegar neste celular.", url: "turno.html", tag: "teste" }, webpush: { headers: { Urgency: "high", TTL: "600" } } });
+  const r = await admin.messaging().sendEachForMulticast({ tokens, ...mensagem("🔔 Teste do aviso", "Se você está vendo isto, os avisos de nota sem foto vão chegar neste celular.", "turno.html", "teste", 600) });
   console.log("testarAviso", { celulares: tokens.length, enviados: r.successCount, erros: r.responses.filter((x) => !x.success).map((x) => x.error?.code) });
   return { celulares: tokens.length, enviados: r.successCount };
 });

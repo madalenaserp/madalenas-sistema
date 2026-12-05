@@ -19,6 +19,7 @@ export async function ativar(eu) {
   const m = await import(`${SDK}/firebase-messaging.js`);
   if (!(await m.isSupported())) throw new Error("sem suporte");
   const reg = await navigator.serviceWorker.register("sw.js");
+  await reg.update().catch(() => {});
   await navigator.serviceWorker.ready;
   const token = await m.getToken(m.getMessaging(fb.app), { serviceWorkerRegistration: reg });
   if (!token) throw new Error("sem token");

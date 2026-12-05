@@ -4,6 +4,7 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", () => {});
 
+// v2 (05/12): notificação também no formato do iPhone.
 // Aviso no celular (ex.: nota de empresa sem foto às 14h e às 18h), enviado pelo servidor.
 self.addEventListener("push", (e) => {
   let p = {};

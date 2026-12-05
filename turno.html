@@ -110,7 +110,7 @@ if (pode.editarNotas(eu) || pode.verPainel(eu)) {
   rodar(); setInterval(rodar, 10 * 60 * 1000);
 }
 // Aviso no celular (notificação) para quem cuida das notas.
-if (pode.editarNotas(eu) && !modoTeste) import("./js/avisocelular.js?v=2").then((m) => m.desenharCartao(document.getElementById("aviso-celular"), eu)).catch(() => {});
+if (pode.editarNotas(eu) && !modoTeste) import("./js/avisocelular.js?v=3").then((m) => m.desenharCartao(document.getElementById("aviso-celular"), eu)).catch(() => {});
 </script>
 </body>
 </html>
