@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madalena's · Contagem por voz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Amaranth:ital,wght@1,700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#2c180e">
+<link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone-apple.png"><meta name="apple-mobile-web-app-title" content="Madalena's"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  [hidden] { display:none !important; }
+  .abas { display:flex; gap:6px; flex-wrap:wrap; }
+  .abas button { flex:1 1 22%; padding:10px 6px; border-radius:10px; border:1px solid var(--linha); background:var(--cartao); font-size:15px; cursor:pointer; }
+  .abas button[aria-pressed="true"] { background:var(--marca); color:#fff; border-color:var(--marca); }
+  .locais button { flex:1 1 40%; font-size:17px; padding:12px 6px; }
+  .mic { width:100%; padding:18px 10px; border-radius:16px; border:2px solid var(--laranja); background:#fff; color:var(--marca); font-size:22px; font-weight:700; cursor:pointer; line-height:1.2; }
+  .mic small { display:block; font-size:13px; font-weight:400; color:var(--suave); margin-top:4px; }
+  .mic[aria-pressed="true"] { background:var(--laranja); color:#fff; }
+  .mic[aria-pressed="true"] small { color:#fff; }
+  .linha2 { display:flex; gap:6px; align-items:center; }
+  .linha2 input { flex:1; min-width:0; font-size:17px; padding:10px; border:1px solid var(--linha); border-radius:10px; background:#fff; }
+  .linha2 button { font-size:18px; padding:10px 14px; border-radius:10px; border:1px solid var(--linha); background:#fff; cursor:pointer; }
+  .prefs { display:flex; gap:14px; flex-wrap:wrap; font-size:14px; color:var(--suave); }
+  .prefs label { display:flex; gap:6px; align-items:center; }
+  .ops { display:flex; flex-direction:column; gap:6px; margin:8px 0; }
+  .op { text-align:left; padding:10px 12px; border-radius:10px; border:1px solid var(--linha); background:#fff; font-size:16px; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
+  .op[aria-pressed="true"] { border-color:var(--laranja); background:#fff3e8; border-width:2px; }
+  .pend { border:2px solid var(--laranja); }
+  .qtd { display:flex; gap:6px; align-items:center; margin:6px 0; }
+  .qtd input { flex:1; min-width:0; text-align:center; font-size:24px; font-weight:700; padding:8px; border:1px solid var(--linha); border-radius:10px; }
+  .qtd button { font-size:22px; width:52px; padding:8px 0; border-radius:10px; border:1px solid var(--linha); background:#fff; cursor:pointer; }
+  .lin { display:grid; grid-template-columns:1fr 84px 38px 34px; gap:6px; align-items:center; padding:8px 0; border-bottom:1px solid var(--linha); font-size:15px; }
+  .lin .ln { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .lin .ln b { overflow-wrap:anywhere; }
+  .lin input { font-size:17px; padding:8px; border:1px solid var(--linha); border-radius:8px; width:100%; text-align:center; }
+  .lin .un { font-size:12px; color:var(--suave); }
+  .lin button { border:none; background:none; font-size:20px; color:var(--suave); cursor:pointer; }
+  .rot { font-size:14px; color:var(--suave); }
+  .msg-erro { color:var(--alerta); font-size:14px; margin:0; min-height:1em; }
+  .mov { background:var(--cartao); border:1px solid var(--linha); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:3px; font-size:14px; }
+  .mov.cancelada { opacity:.5; }
+  .mov.cancelada .prod { text-decoration:line-through; }
+  .mov .prod { font-size:17px; font-weight:700; }
+  .mov button { align-self:flex-start; font-size:13px; padding:4px 10px; border-radius:8px; border:1px solid var(--linha); background:#fff; color:var(--suave); cursor:pointer; }
+  table.mes { width:100%; border-collapse:collapse; font-size:14px; }
+  table.mes th, table.mes td { text-align:left; padding:7px 4px; border-bottom:1px solid var(--linha); }
+  table.mes .n { text-align:right; white-space:nowrap; }
+  .toast { position:fixed; left:12px; right:12px; bottom:16px; z-index:40; background:var(--marca); color:#fff; border-radius:12px; padding:10px 12px; display:flex; gap:10px; align-items:center; justify-content:space-between; font-size:15px; max-width:616px; margin:0 auto; }
+  .toast button { background:none; border:1px solid #fff8; color:#fff; border-radius:8px; padding:6px 10px; font-size:14px; cursor:pointer; white-space:nowrap; }
+  .cam-tela { position:fixed; inset:0; background:#000; z-index:50; display:flex; flex-direction:column; }
+  .cam-tela video { flex:1; width:100%; min-height:0; object-fit:cover; }
+  .cam-barra { padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:#000; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .cam-barra button { background:#fff; color:#000; border:none; border-radius:10px; padding:10px 16px; font-size:16px; }
+  textarea.colar { width:100%; min-height:110px; font-size:14px; padding:8px; border:1px solid var(--linha); border-radius:10px; font-family:inherit; }
+</style>
+<script src="https://browser.sentry-cdn.com/11.1.0/bundle.min.js" crossorigin="anonymous"></script>
+<script src="js/sentry.js"></script>
+</head>
+<body>
+<header><div data-logo="pequeno"></div><h1>Contagem por voz</h1><a href="estoque.html">Voltar</a></header>
+<main>
+  <div class="abas" id="abas">
+    <button aria-pressed="true" data-aba="contar">Contar</button>
+    <button aria-pressed="false" data-aba="salvas">Salvas</button>
+    <button aria-pressed="false" data-aba="guappo">Lista Guappo</button>
+    <button aria-pressed="false" data-aba="cad" id="aba-cad" hidden>Cadastro</button>
+  </div>
+  <section id="sec" style="display:flex;flex-direction:column;gap:10px"></section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<div class="cam-tela" id="cam" hidden><video id="cam-v" playsinline muted></video><div class="cam-barra"><span id="cam-msg">Aponte para o código de barras</span><button id="cam-x" type="button">Fechar</button></div></div>
+
+<script type="module" src="js/marca.js"></script>
+<script type="module">
+// Contagem de produtos por voz (e por código de barras). Nada é gravado até a pessoa conferir e tocar em "salvar".
+// O cadastro de produtos vem do Guappo (a Daiane carrega na aba Cadastro). Aqui não se altera nada no Guappo:
+// no fim sai a "Lista Guappo", que a pessoa digita no Ajuste de inventário.
+import { exigirUsuario, hoje, dataBR } from "./js/sessao.js";
+import { pode } from "./js/equipe.js";
+import { acrescentar, criarComId, listarEntre, ler, salvarComHistorico } from "./js/db.js";
+import { entender, avisosDoItem, indexar, buscar, decidir, chaveFala, porCodigo, pareceCodigo, lerCatalogo, montarListaGuappo, normalizar, fmt } from "./js/contagemvoz.js?v=1";
+
+const eu = await exigirUsuario();
+const lanca = !pode.somenteLeitura(eu);          // o Fábio só vê
+const podeCancelar = pode.registrarNoLivro(eu);  // dona e líderes
+const ehDona = eu.papel === "dona";
+if (ehDona) document.getElementById("aba-cad").hidden = false;
+const sec = document.getElementById("sec");
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const numero = (t) => { t = String(t ?? "").trim(); return t === "" ? NaN : Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); };
+const agora = () => new Date().toTimeString().slice(0, 5);
+const LOCAIS = [{ id: "Panificadora", nome: "Loja" }, { id: "Confeitaria", nome: "Confeitaria" }];
+const nomeLocal = (id) => LOCAIS.find((l) => l.id === id)?.nome || id;
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const lerGuardado = (k, padrao) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v ?? padrao; } catch { return padrao; } };
+const quandoBR = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+
+/* ---------- Aviso rápido ---------- */
+const toastEl = document.getElementById("toast"); let toastT;
+function aviso(texto, botoes = [], ms = 7000) {
+  clearTimeout(toastT);
+  toastEl.innerHTML = `<span>${esc(texto)}</span>`;
+  for (const b of botoes) { const x = document.createElement("button"); x.type = "button"; x.textContent = b.txt; x.onclick = () => { toastEl.hidden = true; b.fn(); }; toastEl.append(x); }
+  toastEl.hidden = false;
+  toastT = setTimeout(() => (toastEl.hidden = true), ms);
+}
+const vibra = () => { try { navigator.vibrate?.(40); } catch {} };
+
+/* ---------- Cadastro de produtos (vem do Guappo) ---------- */
+const CH_CAT = "madalenas.contagem.catalogo";
+let CAT = { itens: [], versao: "", importadoEm: "", importadoPor: "", offline: false };
+let IDX = [];
+async function carregarCatalogo() {
+  try {
+    const d = await Promise.race([ler("contagem_catalogo", "atual"), new Promise((_, no) => setTimeout(() => no(new Error("lento")), 12000))]);
+    if (d?.itens?.length) { CAT = { itens: d.itens, versao: d.versao || "", importadoEm: d.alteradoEm || "", importadoPor: d.alteradoPor || "", offline: false }; guardar(CH_CAT, CAT); }
+  } catch {
+    const g = lerGuardado(CH_CAT, null);
+    if (g?.itens?.length) CAT = { ...g, offline: true };
+  }
+  IDX = indexar(CAT.itens);
+}
+// O sistema aprende: quando a equipe escolhe um produto para uma fala parecida, da próxima vez ele já entra sozinho.
+const CH_MEM = "madalenas.contagem.escolhas";
+let MEM = lerGuardado(CH_MEM, {});
+const PREF = { continuo: false, repetir: false, ...lerGuardado("madalenas.contagem.pref", {}) };
+
+/* ---------- Lista em andamento (fica neste celular até salvar) ---------- */
+const CH_RASC = `madalenas.contagem.rascunho.${eu.uid}`;
+const RASC = (() => {
+  const base = Object.fromEntries(LOCAIS.map((l) => [l.id, { itens: [], idSalvar: "" }]));
+  const r = lerGuardado(CH_RASC, null);
+  if (r) for (const l of LOCAIS) if (Array.isArray(r[l.id]?.itens)) base[l.id] = { itens: r[l.id].itens, idSalvar: r[l.id].idSalvar || "" };
+  return base;
+})();
+const salvaRasc = () => { if (!guardar(CH_RASC, RASC)) aviso("Atenção: o celular não conseguiu guardar a lista. Salve a contagem logo.", [], 10000); };
+let localAtual = lerGuardado("madalenas.contagem.local", null);
+if (!LOCAIS.some((l) => l.id === localAtual)) localAtual = eu.setor === "Confeitaria" ? "Confeitaria" : "Panificadora";
+const chaveItem = (p) => (p.c ? `c:${p.c}` : `n:${normalizar(p.n)}`);
+let aba = "contar";
+let pend = null; // produto entendido, esperando conferência: { falado, e, opcoes:[{p,score}], sel, qtd, termo, origem, codigo }
+
+function adicionar(prod, qtd, falado) {
+  const lista = RASC[localAtual].itens;
+  const k = chaveItem(prod);
+  const ja = lista.find((i) => i.k === k);
+  if (ja) {
+    const antes = ja.qtd;
+    ja.qtd = qtd; ja.falado = String(falado || "").slice(0, 80); ja.hora = agora();
+    lista.splice(lista.indexOf(ja), 1); lista.unshift(ja);
+    aviso(`${prod.n}: já tinha ${fmt(antes)}, agora ${fmt(qtd)}.`, [
+      { txt: `Somar (${fmt(antes + qtd)})`, fn: () => { ja.qtd = Math.round((antes + qtd) * 1000) / 1000; salvaRasc(); desenharLista(); } },
+      { txt: "Voltar", fn: () => { ja.qtd = antes; salvaRasc(); desenharLista(); } }], 9000);
+  } else {
+    const it = { k, c: prod.c || "", n: prod.n, b: prod.b || "", u: prod.u || "", qtd, falado: String(falado || "").slice(0, 80), hora: agora() };
+    lista.unshift(it);
+    aviso(`✓ ${prod.n}: ${fmt(qtd)}`, [{ txt: "Desfazer", fn: () => { const i = lista.indexOf(it); if (i >= 0) lista.splice(i, 1); salvaRasc(); desenharLista(); } }]);
+  }
+  salvaRasc(); desenharLista(); vibra(); falaDeVolta(`${prod.n}, ${fmt(qtd)}`);
+}
+
+/* ---------- Voz ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, ouvindo = false, parouManual = true, erroGrave = false, falando = false;
+const msgVoz = (t) => { const e = document.getElementById("voz-msg"); if (e) e.textContent = t; };
+function botaoMic() {
+  const b = document.getElementById("mic"); if (!b) return;
+  b.setAttribute("aria-pressed", String(ouvindo));
+  b.innerHTML = ouvindo ? `🎤 Ouvindo… <small>toque para parar</small>` : `🎤 Toque e fale <small>produto e quantidade: “dez pão de queijo”</small>`;
+}
+function iniciarVoz() {
+  if (!SR) return msgVoz("Este navegador não ouve a voz. Use o Chrome no Android, ou escreva no campo abaixo.");
+  if (ouvindo) return;
+  if (falando) return setTimeout(iniciarVoz, 400);
+  parouManual = false; erroGrave = false;
+  rec = new SR(); rec.lang = "pt-BR"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
+  rec.onstart = () => { ouvindo = true; botaoMic(); msgVoz(""); };
+  rec.onresult = (ev) => {
+    let parcial = "", final = null;
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (r.isFinal) final = Array.from(r).map((a) => a.transcript); else parcial += r[0].transcript;
+    }
+    if (final) { msgVoz(`Ouvi: “${final[0]}”`); processarFala(final); } else if (parcial) msgVoz(`Ouvindo: ${parcial}`);
+  };
+  rec.onerror = (ev) => {
+    const m = { "not-allowed": "O microfone não foi liberado. Toque no cadeado do navegador e permita o microfone.", "service-not-allowed": "O microfone não foi liberado. Toque no cadeado do navegador e permita o microfone.",
+      "audio-capture": "Não achei o microfone neste celular.", "network": "Sem internet para entender a voz. Escreva no campo abaixo ou tente de novo.", "no-speech": "Não ouvi nada. Toque e fale de novo." }[ev.error];
+    if (ev.error === "no-speech" && PREF.continuo) return;
+    if (m) msgVoz(m);
+    if (["not-allowed", "service-not-allowed", "audio-capture"].includes(ev.error)) erroGrave = true;
+  };
+  rec.onend = () => {
+    ouvindo = false; botaoMic();
+    if (PREF.continuo && !parouManual && !erroGrave && aba === "contar") setTimeout(iniciarVoz, 350);
+  };
+  try { rec.start(); } catch { ouvindo = false; botaoMic(); }
+}
+function pararVoz() { parouManual = true; try { rec?.abort(); } catch {} ouvindo = false; botaoMic(); }
+function falaDeVolta(texto) {
+  if (!PREF.repetir || !("speechSynthesis" in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(texto); u.lang = "pt-BR";
+    falando = true; u.onend = u.onerror = () => { falando = false; };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch { falando = false; }
+}
+
+/* ---------- Entender o que foi dito ---------- */
+function resolver(e) {
+  let opcoes = [], auto = -1;
+  if (e.codigo) { opcoes = porCodigo(IDX, e.codigo).map((p) => ({ p, score: 1 })); auto = opcoes.length === 1 ? 0 : -1; }
+  else if (e.termo) { opcoes = buscar(IDX, e.termo); auto = decidir(opcoes, MEM, e.termo); }
+  return { opcoes, auto };
+}
+function processarFala(textos) {
+  textos = textos.map((t) => String(t || "").trim()).filter(Boolean);
+  if (!textos.length) return;
+  const puro = textos.find((t) => pareceCodigo(t.replace(/\s/g, "")));
+  if (puro) return codigoLido(puro);
+  // Depois de bipar (ou de tocar no 🎤 da quantidade) basta falar o número.
+  if (pend && pend.sel != null && (pend.qtd == null || pend.esperaQtd)) {
+    for (const t of textos) {
+      const e = entender(t);
+      if (e.qtd != null && !e.termo && !e.codigo) { pend.qtd = e.qtd; pend.e = { ...pend.e, duzia: e.duzia, unidadeFalada: e.unidadeFalada }; pend.esperaQtd = false; return conferirPend(); }
+    }
+  }
+  const tent = textos.map((t) => { const e = entender(t); return { t, e, ...resolver(e) }; });
+  const bom = tent.find((x) => x.auto >= 0 && x.e.qtd != null) || tent.find((x) => x.opcoes.length) || tent[0];
+  propor(bom);
+}
+function propor({ t, e, opcoes, auto }) {
+  const sel = auto >= 0 ? auto : null;
+  const p = sel != null ? opcoes[sel].p : null;
+  if (p && e.qtd != null && !avisosDoItem(e, p, e.qtd).length) { pend = null; desenharPend(); return adicionar(p, e.qtd, t); }
+  pend = { falado: t, e, opcoes, sel, qtd: e.qtd, termo: e.termo || e.bruto, origem: "voz", codigo: e.codigo || "" };
+  desenharPend();
+  if (p && e.qtd == null) msgVoz("Fale a quantidade (ou digite).");
+}
+function codigoLido(bruto) {
+  const v = String(bruto).replace(/\D/g, ""); if (!v) return;
+  if (pend && pend.codigo === v && pend.sel != null) { pend.qtd = (pend.qtd || 0) + 1; desenharPend(); return; }  // mesmo código de novo: soma 1
+  const achados = porCodigo(IDX, v);
+  pend = { falado: `código ${v}`, e: { duzia: false, unidadeFalada: "", bruto: "" }, opcoes: achados.map((p) => ({ p, score: 1 })), sel: achados.length === 1 ? 0 : null, qtd: null, termo: v, origem: "codigo", codigo: v };
+  desenharPend(); vibra();
+  if (pend.sel != null) {
+    aviso(`${achados[0].n}`, [], 3000);
+    if (SR) { pend.esperaQtd = true; iniciarVoz(); msgVoz("Fale só a quantidade."); }
+  }
+}
+function conferirPend() {
+  const p = pend.sel != null ? pend.opcoes[pend.sel]?.p : null;
+  if (p && pend.qtd != null && !avisosDoItem(pend.e, p, pend.qtd).length) return confirmarPend();
+  desenharPend();
+}
+function confirmarPend() {
+  const p = pend.sel != null ? pend.opcoes[pend.sel]?.p : null;
+  if (!p) return (document.getElementById("p-e").textContent = "Toque no produto certo.");
+  if (!(pend.qtd >= 0)) return (document.getElementById("p-e").textContent = "Fale ou digite a quantidade.");
+  if (pend.opcoes.length > 1 && pend.origem !== "codigo" && p.c) { MEM[chaveFala(pend.termo)] = p.c; guardar(CH_MEM, MEM); }  // aprende a escolha
+  const q = pend.qtd, f = pend.falado;
+  pend = null; desenharPend(); adicionar(p, q, f);
+}
+function desenharPend() {
+  const box = document.getElementById("pend"); if (!box) return;
+  if (!pend) { box.innerHTML = ""; return; }
+  const p = pend.sel != null ? pend.opcoes[pend.sel]?.p : null;
+  const av = p && pend.qtd != null ? avisosDoItem(pend.e, p, pend.qtd) : [];
+  box.innerHTML = `<div class="cartao pend">
+    <div class="suave">Ouvi: <b>“${esc(pend.falado)}”</b></div>
+    ${pend.opcoes.length ? `<div class="ops">${pend.opcoes.map((o, i) => `<button type="button" class="op" data-i="${i}" aria-pressed="${i === pend.sel}"><b>${esc(o.p.n)}</b><span class="suave">${o.p.c ? `cód. ${esc(o.p.c)}` : "fora do cadastro"}${o.p.b ? ` · ${esc(o.p.b)}` : ""}${o.p.u ? ` · ${esc(o.p.u)}` : ""}</span></button>`).join("")}</div>
+        ${pend.sel == null ? `<p class="suave" style="margin:0">Toque no produto certo.</p>` : ""}`
+      : `<p class="msg-erro" style="min-height:0;margin:6px 0">${pend.origem === "codigo" ? `O código ${esc(pend.codigo)} não está no cadastro.` : `Não achei no cadastro.`}</p>
+        <label class="rot" for="p-busca">Nome do produto</label>
+        <div class="linha2"><input type="text" id="p-busca" value="${esc(pend.origem === "codigo" ? "" : pend.falado)}" autocomplete="off" placeholder="Escreva o nome"><button type="button" id="p-procura">Procurar</button></div>
+        <button class="botao" id="p-fora" type="button" style="text-align:center;margin-top:6px">Guardar com este nome (fora do cadastro)</button>`}
+    <label class="rot">Quantidade ${p?.u ? `(${esc(p.u)})` : ""}</label>
+    <div class="qtd"><button type="button" id="p-menos" aria-label="Menos um">−</button><input id="p-qtd" inputmode="decimal" value="${pend.qtd == null ? "" : fmt(pend.qtd)}" placeholder="fale ou digite"><button type="button" id="p-mais" aria-label="Mais um">+</button><button type="button" id="p-mic" aria-label="Falar a quantidade">🎤</button></div>
+    ${av.map((a) => `<p class="aviso" style="margin:4px 0">⚠️ ${esc(a)}</p>`).join("")}
+    <p class="msg-erro" id="p-e"></p>
+    <button class="botao principal" id="p-ok" type="button">Adicionar à lista</button>
+    <button class="botao" id="p-x" type="button" style="text-align:center;border:none">Descartar</button></div>`;
+  box.querySelectorAll(".op").forEach((b) => (b.onclick = () => { pend.sel = Number(b.dataset.i); conferirPend(); }));
+  const q = box.querySelector("#p-qtd");
+  q.onchange = () => { const v = numero(q.value); if (q.value.trim() === "") { pend.qtd = null; } else if (v >= 0) { pend.qtd = v; pend.e = { ...pend.e, duzia: false, unidadeFalada: "" }; } else { box.querySelector("#p-e").textContent = "Número inválido."; return; } conferirPend(); };
+  box.querySelector("#p-mais").onclick = () => { pend.qtd = (pend.qtd || 0) + 1; pend.e = { ...pend.e, duzia: false, unidadeFalada: "" }; desenharPend(); };
+  box.querySelector("#p-menos").onclick = () => { pend.qtd = Math.max(0, (pend.qtd || 0) - 1); pend.e = { ...pend.e, duzia: false, unidadeFalada: "" }; desenharPend(); };
+  box.querySelector("#p-mic").onclick = () => { if (!SR) return msgVoz("Este navegador não ouve a voz."); pend.esperaQtd = true; if (pend.sel == null) msgVoz("Primeiro toque no produto certo."); else { pararVoz(); iniciarVoz(); msgVoz("Fale só a quantidade."); } };
+  box.querySelector("#p-ok").onclick = () => confirmarPend();
+  box.querySelector("#p-x").onclick = () => { pend = null; desenharPend(); };
+  const procura = box.querySelector("#p-procura");
+  if (procura) {
+    procura.onclick = () => { const t = box.querySelector("#p-busca").value.trim(); if (!t) return; const r = buscar(IDX, t); if (!r.length) return (box.querySelector("#p-e").textContent = "Continuo sem achar. Corrija o nome ou guarde fora do cadastro."); pend.opcoes = r; pend.sel = r.length === 1 && r[0].exato ? 0 : null; pend.termo = t; pend.origem = "texto"; desenharPend(); };
+    box.querySelector("#p-fora").onclick = () => {
+      const nome = box.querySelector("#p-busca").value.trim().replace(/\s+/g, " ");
+      if (nome.length < 2) return (box.querySelector("#p-e").textContent = "Escreva o nome do produto.");
+      pend.opcoes = [{ p: { c: "", n: nome, b: pend.origem === "codigo" ? pend.codigo : "", u: "" }, score: 0 }]; pend.sel = 0; conferirPend();
+    };
+  }
+}
+
+/* ---------- Câmera como leitor de código de barras ---------- */
+let camStream = null, camTimer = null;
+function pararCamera() { clearInterval(camTimer); camTimer = null; camStream?.getTracks().forEach((t) => t.stop()); camStream = null; document.getElementById("cam").hidden = true; }
+async function abrirCamera() {
+  if (!("BarcodeDetector" in window)) return aviso("Este celular não lê código pela câmera. Use um leitor ou digite o número.", [], 6000);
+  let det;
+  try { det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] }); } catch { try { det = new BarcodeDetector(); } catch { return aviso("A leitura pela câmera não funciona neste celular.", [], 6000); } }
+  const tela = document.getElementById("cam"), v = document.getElementById("cam-v"), m = document.getElementById("cam-msg");
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    v.srcObject = camStream; await v.play(); tela.hidden = false; m.textContent = "Aponte para o código de barras";
+    camTimer = setInterval(async () => {
+      try { const r = await det.detect(v); if (r.length) { const val = r[0].rawValue; pararCamera(); codigoLido(val); } } catch { m.textContent = "Não consegui ler. Tente o leitor ou digite o número."; }
+    }, 300);
+  } catch (err) { pararCamera(); aviso(err?.name === "NotAllowedError" ? "A câmera não foi liberada. Toque no cadeado do navegador e permita." : "Não consegui abrir a câmera.", [], 6000); }
+}
+document.getElementById("cam-x").onclick = pararCamera;
+
+/* ---------- Tela: Contar ---------- */
+let telaLigada = null;
+async function manterTela() { try { if (navigator.wakeLock && !telaLigada) { telaLigada = await navigator.wakeLock.request("screen"); telaLigada.onrelease = () => { telaLigada = null; }; } } catch {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && aba === "contar") manterTela(); });
+
+function abaContar() {
+  if (!lanca) { sec.innerHTML = `<p class="suave">Você só acompanha a contagem. Veja em "Salvas" e "Lista Guappo".</p>`; return; }
+  sec.innerHTML = `${CAT.itens.length ? "" : `<div class="aviso">O cadastro de produtos do Guappo ainda não foi carregado${ehDona ? ` (aba <b>Cadastro</b>)` : `: peça para a Daiane carregar`}. Enquanto isso dá para contar escrevendo o nome: o produto entra como "fora do cadastro".</div>`}
+    ${CAT.offline ? `<div class="aviso">Sem internet agora: usando o cadastro guardado neste celular.</div>` : ""}
+    <div class="abas locais" id="locais">${LOCAIS.map((l) => `<button type="button" data-l="${l.id}" aria-pressed="${l.id === localAtual}">${l.nome} <span class="selo pendente" id="n-${l.id}">0</span></button>`).join("")}</div>
+    <div class="cartao" style="display:flex;flex-direction:column;gap:8px">
+      <button class="mic" id="mic" type="button" aria-pressed="false"></button>
+      <p class="suave" id="voz-msg" style="margin:0;min-height:1.2em" aria-live="polite"></p>
+      <div class="linha2"><input type="text" id="frase" placeholder="ou escreva: 10 pão de queijo" autocomplete="off" enterkeyhint="send"><button type="button" id="frase-ok">OK</button></div>
+      <div class="linha2"><input id="cod" inputmode="numeric" autocomplete="off" placeholder="▮▯▮ código de barras (leitor ou digite)"><button type="button" id="cam-btn" aria-label="Ler código pela câmera">📷</button></div>
+      <div class="prefs"><label><input type="checkbox" id="pref-continuo" ${PREF.continuo ? "checked" : ""}> Ouvir sem parar</label><label><input type="checkbox" id="pref-repetir" ${PREF.repetir ? "checked" : ""}> Repetir em voz alta</label></div>
+      <details class="suave"><summary>Como falar</summary><div style="font-size:14px;margin-top:6px">• “dez pão de queijo” · “água sem gás quinhentos ml três”<br>• “meia dúzia de ovos” (vira 6) · “dois e meio” (2,5)<br>• Bipou o código? Fale só a quantidade: “cinco”.<br>• “código 275 quantidade 5” para falar o código do Guappo.<br>• Nada entra no estoque: só na lista abaixo, que você confere e salva.</div></details>
+    </div>
+    <div id="pend"></div><div id="lista"></div>`;
+  document.getElementById("locais").onclick = (e) => { const l = e.target.closest("button")?.dataset.l; if (!l) return; localAtual = l; guardar("madalenas.contagem.local", l); pend = null; abaContar(); };
+  document.getElementById("mic").onclick = () => { if (ouvindo) pararVoz(); else iniciarVoz(); };
+  const fr = document.getElementById("frase");
+  const enviarFrase = () => { const v = fr.value.trim(); if (!v) return; fr.value = ""; processarFala([v]); };
+  fr.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); enviarFrase(); } };
+  document.getElementById("frase-ok").onclick = enviarFrase;
+  const cod = document.getElementById("cod");
+  const lerCod = () => { const v = cod.value.trim(); cod.value = ""; if (v) codigoLido(v); };
+  cod.onkeydown = (e) => { if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); lerCod(); } };
+  cod.onchange = lerCod;
+  document.getElementById("cam-btn").onclick = abrirCamera;
+  document.getElementById("pref-continuo").onchange = (e) => { PREF.continuo = e.target.checked; guardar("madalenas.contagem.pref", PREF); if (!PREF.continuo && ouvindo) pararVoz(); };
+  document.getElementById("pref-repetir").onchange = (e) => { PREF.repetir = e.target.checked; guardar("madalenas.contagem.pref", PREF); };
+  botaoMic(); desenharPend(); desenharLista(); manterTela();
+}
+
+function desenharLista() {
+  const lis = document.getElementById("lista"); if (!lis) return;
+  for (const l of LOCAIS) { const s = document.getElementById("n-" + l.id); if (s) s.textContent = RASC[l.id].itens.length; }
+  const itens = RASC[localAtual].itens;
+  if (!itens.length) { lis.innerHTML = `<p class="suave">Nada contado na ${esc(nomeLocal(localAtual))} ainda.</p>`; return; }
+  lis.innerHTML = `<div class="cartao"><h2>Para conferir · ${esc(nomeLocal(localAtual))} (${itens.length})</h2>
+    <p class="suave" style="margin:0 0 6px">Ainda <b>não está salvo</b>. Confira cada linha (pode mudar o número ou tirar) e salve no fim. A lista fica guardada neste celular.</p>
+    <div>${itens.map((i, k) => `<div class="lin" data-i="${k}"><div class="ln"><b>${esc(i.n)}</b><span class="suave" style="font-size:12px">${i.c ? `cód. ${esc(i.c)}` : `<span class="selo alerta" style="margin:0">fora do cadastro</span>`}${i.falado ? ` · ouvi: “${esc(i.falado)}”` : ""}</span></div><input inputmode="decimal" value="${fmt(i.qtd)}" aria-label="Quantidade de ${esc(i.n)}"><span class="un">${esc(i.u || "UN")}</span><button type="button" aria-label="Tirar ${esc(i.n)}">✕</button></div>`).join("")}</div>
+    <p class="msg-erro" id="l-e"></p>
+    <button class="botao principal" id="salvar" type="button">Conferi: salvar contagem da ${esc(nomeLocal(localAtual))}</button>
+    <button class="botao" id="limpar" type="button" style="text-align:center;border:none;margin-top:6px">Limpar a lista</button></div>`;
+  lis.querySelectorAll(".lin").forEach((row) => {
+    const it = itens[Number(row.dataset.i)], inp = row.querySelector("input");
+    inp.onchange = () => { const v = numero(inp.value); if (!(v >= 0)) { inp.value = fmt(it.qtd); return; } it.qtd = v; RASC[localAtual].idSalvar = ""; salvaRasc(); };
+    row.querySelector("button").onclick = () => { itens.splice(Number(row.dataset.i), 1); RASC[localAtual].idSalvar = ""; salvaRasc(); desenharLista(); };
+  });
+  lis.querySelector("#limpar").onclick = () => { if (confirm(`Apagar a lista da ${nomeLocal(localAtual)} (${itens.length} produtos)? Ela ainda não foi salva.`)) { RASC[localAtual] = { itens: [], idSalvar: "" }; salvaRasc(); desenharLista(); } };
+  lis.querySelector("#salvar").onclick = (e) => salvarContagem(e.target);
+}
+
+async function salvarContagem(botao) {
+  const r = RASC[localAtual], itens = r.itens, erro = document.getElementById("l-e");
+  if (!itens.length) return;
+  if (!confirm(`Salvar a contagem da ${nomeLocal(localAtual)}: ${itens.length} produtos?\n\nDepois de salvar, só a Daiane ou a líder podem cancelar.`)) return;
+  botao.disabled = true; erro.textContent = "";
+  r.idSalvar ||= `${hoje()}_${eu.uid}_${Date.now().toString(36)}`;   // o mesmo número em nova tentativa: não grava duas vezes
+  salvaRasc();
+  const id = r.idSalvar, d = hoje();
+  const dados = { tipo: "contagem", local: localAtual, itens: itens.map((i) => ({ c: i.c, n: i.n, b: i.b, u: i.u, qtd: i.qtd, falado: i.falado })), totalItens: itens.length,
+    catalogoVersao: CAT.versao || "", data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() };
+  const esperar = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("demorou")), ms))]);
+  try {
+    try { await esperar(criarComId("contagem", id, dados), 25000); }
+    catch (err) {
+      // Pode ter salvo e a resposta não chegou: se o registro existe, deu certo.
+      const ja = await esperar(ler("contagem", id), 8000).catch(() => null);
+      if (!ja) throw err;
+    }
+    RASC[localAtual] = { itens: [], idSalvar: "" }; salvaRasc(); pend = null;
+    aviso(`✓ Contagem da ${nomeLocal(dados.local)} salva (${dados.totalItens} produtos).`, [], 5000);
+    ir("salvas");
+  } catch {
+    erro.textContent = "Não consegui confirmar o salvamento. Veja em \"Salvas\" se ela apareceu antes de tentar de novo (se tentar de novo, não duplica). A lista continua guardada.";
+    botao.disabled = false;
+  }
+}
+
+/* ---------- Tela: Salvas ---------- */
+async function abaSalvas() {
+  sec.innerHTML = `<div class="cartao"><div class="campo" style="margin:0">Dia <input type="date" id="s-d" value="${hoje()}"></div></div><div id="s-l" style="display:flex;flex-direction:column;gap:8px"></div>`;
+  const mostrar = async () => {
+    const d = sec.querySelector("#s-d").value, l = sec.querySelector("#s-l");
+    l.innerHTML = `<p class="suave">Carregando…</p>`;
+    let regs;
+    try { regs = (await listarEntre("contagem", "data", d, d)).sort((a, b) => String(a.criadoEm).localeCompare(String(b.criadoEm))); }
+    catch { l.innerHTML = `<p class="msg-erro">Não consegui carregar. Verifique a internet.</p>`; return; }
+    const canc = Object.fromEntries(regs.filter((r) => r.tipo === "cancelamento").map((r) => [r.refId, r]));
+    const ses = regs.filter((r) => r.tipo === "contagem").map((r) => ({ ...r, cancelamento: canc[r.id] })).reverse();
+    l.innerHTML = ses.length ? "" : `<p class="suave">Nenhuma contagem salva neste dia.</p>`;
+    for (const s of ses) {
+      const div = document.createElement("div");
+      div.className = "mov" + (s.cancelamento ? " cancelada" : "");
+      div.innerHTML = `<span class="prod">${esc(nomeLocal(s.local))} · ${s.itens.length} produtos</span><span class="suave">${esc(s.registradoPor)} às ${esc(s.hora)}</span>
+        <details><summary class="suave">Ver os produtos</summary><table class="mes">${s.itens.map((i) => `<tr><td>${esc(i.n)}${i.c ? "" : ` <span class="selo alerta" style="margin:0">fora do cadastro</span>`}</td><td class="n">${esc(fmt(i.qtd))} ${esc(i.u || "")}</td></tr>`).join("")}</table></details>
+        ${s.cancelamento ? `<span class="suave">Cancelada por ${esc(s.cancelamento.registradoPor)}: ${esc(s.cancelamento.motivo)}</span>` : ""}`;
+      if (!s.cancelamento && podeCancelar && (d === hoje() || ehDona)) {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = "Cancelar esta contagem";
+        b.onclick = async () => {
+          const mo = prompt("Por que cancelar esta contagem?"); if (!mo?.trim()) return;
+          await acrescentar("contagem", { tipo: "cancelamento", refId: s.id, motivo: mo.trim(), data: s.data, mes: s.mes, hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() }).catch(() => alert("Não consegui salvar."));
+          mostrar();
+        };
+        div.append(b);
+      }
+      l.append(div);
+    }
+  };
+  sec.querySelector("#s-d").onchange = mostrar;
+  mostrar();
+}
+
+/* ---------- Tela: Lista para o Guappo ---------- */
+async function abaGuappo() {
+  sec.innerHTML = `<div class="cartao"><div class="campo" style="margin:0">Contagens do dia <input type="date" id="g-d" value="${hoje()}"></div>
+      <p class="suave" style="margin:6px 0 0">Para cada produto vale a contagem mais recente de cada local. Só entram os produtos contados.</p></div><div id="g-l" style="display:flex;flex-direction:column;gap:10px"></div>`;
+  const mostrar = async () => {
+    const d = sec.querySelector("#g-d").value, box = sec.querySelector("#g-l");
+    box.innerHTML = `<p class="suave">Carregando…</p>`;
+    let regs;
+    try { regs = await listarEntre("contagem", "data", d, d); } catch { box.innerHTML = `<p class="msg-erro">Não consegui carregar. Verifique a internet.</p>`; return; }
+    const canceladas = new Set(regs.filter((r) => r.tipo === "cancelamento").map((r) => r.refId));
+    const ses = regs.filter((r) => r.tipo === "contagem" && !canceladas.has(r.id));
+    const lista = montarListaGuappo(ses, LOCAIS.map((l) => l.id));
+    if (!lista.length) { box.innerHTML = `<p class="suave">Nenhuma contagem salva neste dia.</p>`; return; }
+    const COLS = ["Código (Guappo)", "Descrição", "Código de barras", "Unidade", ...LOCAIS.map((l) => l.nome), "Total", "Contado em", "Observação"];
+    const linha = (x) => [x.c, x.n, x.b, x.u || "UN", ...LOCAIS.map((l) => (x.por[l.id] === undefined ? "" : fmt(x.por[l.id]))), fmt(x.total), quandoBR(x.quandoUltima), x.obs];
+    const contados = new Set(lista.filter((x) => x.c).map((x) => x.c));
+    const faltou = CAT.itens.filter((p) => !contados.has(p.c));
+    const quem = [...new Set(ses.map((s) => `${nomeLocal(s.local)}: ${s.registradoPor} ${s.hora}`))].join(" · ");
+    box.innerHTML = `<div class="cartao"><b>${lista.length} produto(s) contados</b> <span class="suave">· ${esc(quem)}</span>
+        <p style="margin:6px 0 0;font-size:14px;background:#fff6dd;color:#5a4300;padding:8px;border-radius:8px">No Guappo: <b>Cadastro → Mercadorias → Ajuste de inventário</b>. Digite cada quantidade (coluna Total, se o Guappo tem um estoque só). Se o Guappo vendeu depois da contagem, o saldo muda: ajuste logo ou use a data da contagem. <b>Não zere o que não foi contado.</b></p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="botao" id="g-copiar" type="button" style="width:auto">Copiar para planilha</button><button class="botao" id="g-csv" type="button" style="width:auto">Baixar planilha</button><button class="botao" id="g-imp" type="button" style="width:auto">Imprimir</button></div><p class="suave" id="g-msg" style="margin:4px 0 0"></p></div>
+      <div class="cartao" style="overflow-x:auto"><table class="mes"><tr><th>Produto</th>${LOCAIS.map((l) => `<th class="n">${esc(l.nome)}</th>`).join("")}<th class="n">Total</th></tr>
+        ${lista.map((x) => `<tr><td><b>${esc(x.n)}</b><br><span class="suave" style="font-size:12px">${x.c ? `cód. ${esc(x.c)}` : "fora do cadastro"}${x.obs && x.c ? ` · ${esc(x.obs)}` : ""}</span></td>${LOCAIS.map((l) => `<td class="n">${x.por[l.id] === undefined ? "—" : esc(fmt(x.por[l.id]))}</td>`).join("")}<td class="n"><b>${esc(fmt(x.total))}</b> ${esc(x.u || "")}</td></tr>`).join("")}</table></div>
+      ${CAT.itens.length ? `<details class="cartao"><summary>Faltou contar: ${faltou.length} de ${CAT.itens.length} produtos do cadastro</summary><p class="suave" style="font-size:13px">${faltou.slice(0, 300).map((p) => esc(p.n)).join(" · ")}${faltou.length > 300 ? ` · … e mais ${faltou.length - 300}` : ""}</p></details>` : ""}`;
+    const tsv = [COLS, ...lista.map(linha)].map((r) => r.join("\t")).join("\n");
+    box.querySelector("#g-copiar").onclick = async () => { try { await navigator.clipboard.writeText(tsv); box.querySelector("#g-msg").textContent = "Copiado. Cole numa planilha."; } catch { box.querySelector("#g-msg").textContent = "Não consegui copiar neste aparelho. Use Baixar planilha."; } };
+    box.querySelector("#g-csv").onclick = () => {
+      const csv = "﻿" + [COLS, ...lista.map(linha)].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = `contagem-guappo-${d}.csv`; a.click();
+    };
+    box.querySelector("#g-imp").onclick = () => window.print();
+  };
+  sec.querySelector("#g-d").onchange = mostrar;
+  mostrar();
+}
+
+/* ---------- Tela: Cadastro (só a Daiane) ---------- */
+function abaCad() {
+  if (!ehDona) { sec.innerHTML = `<p class="suave">Só a Daiane carrega o cadastro.</p>`; return; }
+  let lido = null;
+  sec.innerHTML = `<div class="cartao"><h2>Cadastro de produtos do Guappo</h2>
+      <p class="suave" style="margin:0">${CAT.itens.length ? `Hoje: <b>${CAT.itens.length}</b> produtos${CAT.importadoPor ? `, carregado por ${esc(CAT.importadoPor)}` : ""}${CAT.importadoEm ? ` em ${esc(quandoBR(CAT.importadoEm))}` : ""}.` : "Ainda não tem cadastro carregado."}</p></div>
+    <div class="cartao" style="display:flex;flex-direction:column;gap:8px"><b>Carregar uma lista nova</b>
+      <p class="suave" style="margin:0;font-size:14px">Precisa ter a linha de títulos com <b>Código</b> e <b>Descrição</b> (e, se tiver, <b>Ref.</b> ou código de barras e <b>Unidade</b>). Pode ser um arquivo CSV/TXT, ou copiar a lista de Mercadorias do Guappo e colar aqui. A lista nova substitui a antiga (a antiga fica no histórico). Nada é alterado no Guappo.</p>
+      <input type="file" id="c-arq" accept=".csv,.txt,.tsv,text/csv,text/plain">
+      <textarea class="colar" id="c-txt" placeholder="…ou cole aqui a lista copiada"></textarea>
+      <button class="botao" id="c-ler" type="button" style="text-align:center">Ler a lista</button>
+      <div id="c-res"></div></div>`;
+  const res = sec.querySelector("#c-res");
+  async function textoDoArquivo(f) {
+    const buf = await f.arrayBuffer();
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { return new TextDecoder("windows-1252").decode(buf); }
+  }
+  sec.querySelector("#c-arq").onchange = async (e) => { const f = e.target.files[0]; if (f) { sec.querySelector("#c-txt").value = await textoDoArquivo(f); } };
+  sec.querySelector("#c-ler").onclick = () => {
+    const t = sec.querySelector("#c-txt").value;
+    if (!t.trim()) return (res.innerHTML = `<p class="msg-erro">Escolha o arquivo ou cole a lista.</p>`);
+    lido = lerCatalogo(t);
+    if (lido.erro) return (res.innerHTML = `<p class="msg-erro">${esc(lido.erro)}</p>`);
+    if (!lido.itens.length) return (res.innerHTML = `<p class="msg-erro">Não achei nenhum produto com código e descrição.</p>`);
+    const tam = JSON.stringify(lido.itens).length;
+    if (tam > 900000) return (res.innerHTML = `<p class="msg-erro">A lista é grande demais (${lido.itens.length} produtos). Me avise para dividir.</p>`);
+    res.innerHTML = `<p><b>${lido.itens.length} produtos</b> lidos.${lido.repetidos ? ` ${lido.repetidos} código(s) repetido(s) ignorado(s).` : ""}${lido.semNome ? ` ${lido.semNome} linha(s) sem código ou descrição ignorada(s).` : ""}</p>
+      ${lido.temBarras ? "" : `<p class="aviso">A lista não tem coluna de código de barras (Ref.): bipar não vai achar o produto, só falar.</p>`}
+      ${lido.barrasRepetidos ? `<p class="aviso">${lido.barrasRepetidos} código(s) de barras aparecem em mais de um produto: na contagem, o sistema vai perguntar qual.</p>` : ""}
+      <table class="mes">${lido.itens.slice(0, 5).map((i) => `<tr><td>${esc(i.c)}</td><td>${esc(i.n)}</td><td class="suave">${esc(i.b || "")}</td></tr>`).join("")}</table><p class="suave">(primeiros 5)</p>
+      <button class="botao principal" id="c-ok" type="button">Salvar este cadastro</button>`;
+    res.querySelector("#c-ok").onclick = async (e) => {
+      if (!confirm(`Salvar ${lido.itens.length} produtos como o cadastro da contagem?`)) return;
+      e.target.disabled = true;
+      try {
+        const agoraISO = new Date().toISOString();
+        await salvarComHistorico("contagem_catalogo", "atual", { versao: agoraISO, itens: lido.itens, total: lido.itens.length, alteradoPor: eu.nome, alteradoPorUid: eu.uid, alteradoEm: agoraISO });
+        await carregarCatalogo(); aviso("✓ Cadastro salvo."); abaCad();
+      } catch { res.insertAdjacentHTML("beforeend", `<p class="msg-erro">Não consegui salvar. Verifique a internet.</p>`); e.target.disabled = false; }
+    };
+  };
+}
+
+/* ---------- Navegação ---------- */
+const ABAS = { contar: abaContar, salvas: abaSalvas, guappo: abaGuappo, cad: abaCad };
+async function ir(a) {
+  pararVoz(); pararCamera(); aba = a;
+  document.querySelectorAll("#abas button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.aba === a));
+  await ABAS[a]();
+}
+document.getElementById("abas").onclick = (e) => { const a = e.target.closest("button")?.dataset.aba; if (a) ir(a); };
+await carregarCatalogo();
+ir("contar");
+</script>
+</body>
+</html>
