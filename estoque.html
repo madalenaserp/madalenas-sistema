@@ -250,7 +250,7 @@ function abaMov() {
 }
 const fundo = document.getElementById("fundo");
 const folha = document.getElementById("folha");
-fundo.onclick = (e) => { if (e.target === fundo) fundo.hidden = true; };
+fundo.onclick = (e) => { if (e.target === fundo) { vozParar(); fundo.hidden = true; } };
 const grupo = (id, lista, sel) => `<div class="opcoes" id="${id}">${lista.map((x) => `<button type="button" data-v="${esc(x)}" aria-pressed="${x === sel}">${esc(x)}</button>`).join("")}</div>`;
 const ligaGrupo = (id, fn) => { const g = folha.querySelector(id); g.onclick = (e) => { const v = e.target.closest("button")?.dataset.v; if (!v) return; g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v)); fn(v); }; };
 const selInsumo = () => `<select id="m-ins" class="sel"><option value="">${INSUMOS.length ? "Escolha o insumo" : "Nenhum item ainda: toque em + Item novo"}</option>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<option value="${esc(i.id)}">${esc(i.nome)} (${esc(i.unidade)})</option>`).join("")}<option value="__novo">+ Item novo (não está na lista)</option></select>`;
@@ -421,6 +421,95 @@ async function lerNota() {
 function relogio(el, texto) { const t0 = Date.now(); el.textContent = `${texto} 0s`; const id = setInterval(() => (el.textContent = `${texto} ${Math.round((Date.now() - t0) / 1000)}s`), 1000); return () => clearInterval(id); }
 const motivoIA = (ia, err) => `(${ia.etapa ? `parou em: ${ia.etapa}; ` : ""}${String(err?.message || err).slice(0, 80)})`;
 
+/* ---------- Contagem por voz dos insumos ---------- */
+// A fala é entendida em js/contagemvoz.js (parte testada à parte). Aqui só liga a voz aos campos da contagem:
+// a voz PREENCHE o campo em amarelo; nada é salvo até a pessoa conferir e tocar em "Salvar contagem".
+const pegaSR = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+let vozRec = null, vozOuvindo = false, vozManual = true, vozErro = false, vozAlvo = null, vozSemFala = 0, vozDesde = 0;
+const vozMem = () => { try { return JSON.parse(localStorage.getItem("madalenas.vozmem") || "{}"); } catch { return {}; } };
+const vozLembra = (chave, id) => { try { localStorage.setItem("madalenas.vozmem", JSON.stringify({ ...vozMem(), [chave]: id })); } catch {} };
+const vozMsg = (t) => { const e = folha.querySelector("#c-voz"); if (e) e.textContent = t; };
+function vozBotao() {
+  const b = folha.querySelector("#c-mic"); if (!b) return;
+  b.hidden = !pegaSR();   // navegador sem reconhecimento de voz: some o botão, a lista continua valendo
+  b.setAttribute("aria-pressed", String(vozOuvindo));
+  b.innerHTML = vozOuvindo ? `🎤 Ouvindo… <small>toque para parar</small>` : `🎤 Falar a contagem <small>“farinha de trigo, três”</small>`;
+}
+function vozPreencher(id, qtd, falado, aviso = "") {
+  const campo = folha.querySelector(`[data-c="${id}"]`), ob = folha.querySelector(`[data-obs="${id}"]`);
+  if (!campo) return;
+  const novo = String(qtd).replace(".", ","), antes = campo.value.trim();
+  campo.value = novo; campo.style.background = "#fff6d6"; vozAlvo = campo;
+  // Não troca em silêncio: se já tinha número, a observação mostra o que era.
+  const trocou = antes && antes !== novo ? `Já tinha ${antes}, agora ${novo}. ` : "";
+  ob.hidden = false; ob.textContent = `🎤 ${trocou}ouvi: “${falado}”${aviso ? ` (${aviso})` : ""}. Confira!`;
+  campo.scrollIntoView({ block: "center" });
+  folha.querySelector("#c-op").innerHTML = "";
+}
+async function vozProcessar(textos) {
+  const V = await import("./js/contagemvoz.js?v=1");
+  const idx = V.indexar(INSUMOS.map((i) => ({ c: i.id, n: i.nome, u: i.unidade, b: "" })));
+  const op = folha.querySelector("#c-op"); op.innerHTML = "";
+  // Só um número ("três"): vale para o último item preenchido ou tocado.
+  for (const t of textos) {
+    const e = V.entender(t);
+    if (e.qtd != null && !e.termo && !e.codigo && vozAlvo && folha.contains(vozAlvo)) return vozPreencher(vozAlvo.dataset.c, e.qtd, t);
+  }
+  const tent = textos.map((t) => { const e = V.entender(t); const ach = e.termo ? V.buscar(idx, e.termo) : []; return { t, e, ach, auto: V.decidir(ach, vozMem(), e.termo) }; })
+    .filter((x) => x.e.qtd != null && x.e.termo);
+  if (!tent.length) return vozMsg(`Ouvi “${textos[0]}”, mas não entendi o item e a quantidade. Diga assim: “farinha de trigo, três”.`);
+  const x = tent[0];   // vale a melhor transcrição; as outras não escolhem item sozinhas
+  const avisoDe = (p) => {
+    const a = [], f = x.e.unidadeFalada, un = String(p.u || ""), pal = V.semAcento(un).split(/[^a-z0-9]+/).filter(Boolean);
+    if (x.e.duzia) a.push(`você falou "dúzia": ficou ${V.fmt(x.e.qtd)} unidades`);
+    if (f && !pal.some((w) => w === f || w.replace(/s$/, "") === f.replace(/s$/, ""))) a.push(`você falou "${f}", mas este item é contado em ${un || "outra unidade"}`);
+    if (x.e.qtd >= 100) a.push("quantidade alta");
+    return a.join("; ");
+  };
+  if (x.auto >= 0) { const p = x.ach[x.auto].p; vozMsg(`Ouvi: “${x.t}”`); return vozPreencher(p.c, x.e.qtd, x.t, avisoDe(p)); }
+  if (!x.ach.length) return vozMsg(`Não achei “${x.e.termo}” na lista. Procure na lista abaixo e digite a quantidade.`);
+  vozMsg(`Ouvi: “${x.t}”. Qual destes?`);
+  for (const a of x.ach.slice(0, 4)) {
+    const b = document.createElement("button"); b.className = "botao"; b.style.textAlign = "center"; b.textContent = `${a.p.n} (${a.p.u})`;
+    b.onclick = () => { vozLembra(V.chaveFala(x.e.termo), a.p.c); vozMsg(`Ouvi: “${x.t}”`); vozPreencher(a.p.c, x.e.qtd, x.t, avisoDe(a.p)); };
+    op.append(b);
+  }
+}
+function vozIniciar() {
+  const SR = pegaSR();
+  if (!SR) return vozMsg("Este navegador não ouve a voz. Use o Chrome no Android, ou digite as quantidades na lista.");
+  if (vozOuvindo) return;
+  vozManual = false; vozErro = false;
+  if (!vozDesde) vozDesde = Date.now();
+  const rec = vozRec = new SR(); rec.lang = "pt-BR"; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
+  // Cada reconhecimento só vale enquanto for o atual (um antigo que termina atrasado não liga outro).
+  rec.onstart = () => { if (rec !== vozRec) return; vozOuvindo = true; vozBotao(); };
+  rec.onresult = (ev) => {
+    if (rec !== vozRec) return;
+    let parcial = "", final = null;
+    for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) final = Array.from(r).map((a) => a.transcript); else parcial += r[0].transcript; }
+    if (final) vozSemFala = 0;
+    if (final) vozProcessar(final).catch((err) => { console.error(err); vozMsg("Não consegui entender agora. Digite na lista."); }); else if (parcial) vozMsg(`Ouvindo: ${parcial}`);
+  };
+  rec.onerror = (ev) => {
+    if (rec !== vozRec) return;
+    const m ={ "not-allowed": "O microfone não foi liberado. Toque no cadeado do navegador e permita o microfone.", "service-not-allowed": "O microfone não foi liberado. Toque no cadeado do navegador e permita o microfone.",
+      "audio-capture": "Não achei o microfone neste celular.", "network": "Sem internet para entender a voz. Digite na lista ou tente de novo." }[ev.error];
+    if (m) vozMsg(m);
+    if (["not-allowed", "service-not-allowed", "audio-capture"].includes(ev.error)) vozErro = true;
+  };
+  rec.onend = () => {
+    if (rec !== vozRec) return;
+    vozOuvindo = false; vozBotao();
+    if (vozManual || vozErro || fundo.hidden || !folha.querySelector("#c-mic")) return;
+    // Religa sozinho para a pessoa falar item por item, mas não para sempre: 4 vezes seguidas sem fala ou 2 minutos e desliga.
+    if (++vozSemFala > 4 || Date.now() - vozDesde > 120000) { vozManual = true; vozDesde = 0; vozSemFala = 0; return vozMsg("Microfone desligado. Toque em 🎤 para ligar de novo."); }
+    setTimeout(() => { if (rec === vozRec && !vozManual) vozIniciar(); }, 350);
+  };
+  try { rec.start(); } catch { vozOuvindo = false; vozBotao(); }
+}
+function vozParar() { vozManual = true; vozDesde = 0; vozSemFala = 0; const r = vozRec; vozRec = null; try { r?.abort(); } catch {} vozOuvindo = false; vozBotao(); }
+
 async function contagem() {
   // Quem só conta não lê o estoque: a contagem é às cegas (sem saldo esperado nem diferença).
   const sal = soContagem ? () => 0 : saldos(await movimentos());
@@ -431,6 +520,9 @@ async function contagem() {
       ${soContagem ? "" : campoCodigo("c-cod")}
       <label class="camera" id="c-cam" style="padding:12px">📷 <span>Contar pela foto da prateleira (o sistema sugere, você confere)</span><input type="file" accept="image/*" capture="environment"></label>
       <p id="c-ia" class="suave" style="margin:0;font-size:13px"></p>
+      <button class="botao principal" id="c-mic" style="text-align:center" aria-pressed="false"></button>
+      <p id="c-voz" class="suave" style="margin:0;font-size:13px" aria-live="polite"></p>
+      <div id="c-op" style="display:flex;flex-direction:column;gap:6px"></div>
       ${INSUMOS.length ? "" : `<p class="suave">Ainda não tem nenhum item no estoque. ${soContagem ? "Avise a Daiane." : "Toque em + Item novo para começar."}</p>`}
       <div>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<div class="cont"><span>${esc(i.nome)} <span class="suave" style="font-size:12px">(${esc(i.unidade)})</span></span><input inputmode="decimal" data-c="${esc(i.id)}"></div><div class="suave" data-obs="${esc(i.id)}" style="font-size:12px;margin:-4px 0 6px" hidden></div>`).join("")}</div>
       ${soContagem ? `<p class="suave" style="font-size:13px">Item que não está na lista? Avise a Daiane.</p>` : `<button class="botao" id="c-novo" style="text-align:center">+ Item novo (não está na lista)</button>`}
@@ -471,13 +563,17 @@ async function contagem() {
         msg.innerHTML = `Preenchi <b>${achados.length}</b> item(ns) em amarelo. <b>Confira e corrija</b>: a foto não mostra o que está atrás. Pode tirar outra foto de outra prateleira que eu somo.`;
       } catch (err) { console.error(err); parar(); msg.textContent = `A contagem pela foto não funcionou agora ${motivoIA(ia, err)}. Pode contar pela lista abaixo normalmente.`; }
     };
-    folha.querySelector("#c-x").onclick = () => { fundo.hidden = true; };
+    folha.querySelector("#c-mic").onclick = () => (vozOuvindo ? vozParar() : vozIniciar());
+    vozBotao();
+    // Tocar num campo faz dele o alvo de "só o número" (ex.: tocar no açúcar e dizer "cinco").
+    folha.querySelectorAll("[data-c]").forEach((c) => c.addEventListener("focus", () => { vozAlvo = c; }));
+    folha.querySelector("#c-x").onclick = () => { vozParar(); fundo.hidden = true; };
     folha.querySelector("#c-ok").onclick = async (e) => {
       const itens = [...folha.querySelectorAll("[data-c]")].filter((i) => i.value.trim() !== "");
       if (!itens.length) return (folha.querySelector("#c-e").textContent = "Conte pelo menos um insumo.");
       const ruim = itens.find((i) => !(numero(i.value) >= 0));
       if (ruim) return (folha.querySelector("#c-e").textContent = `Número inválido em ${ins(ruim.dataset.c).nome}.`);
-      e.target.disabled = true;
+      e.target.disabled = true; vozParar();
       try {
         const d = hoje();
         for (const i of itens) {
@@ -486,7 +582,7 @@ async function contagem() {
             ...(soContagem ? {} : { esperado: Math.round(antes * 1000) / 1000, diferenca: Math.round((qtd - antes) * 1000) / 1000 }),
             data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() });
         }
-        fundo.hidden = true;
+        vozParar(); fundo.hidden = true;
         if (soContagem) contagemSimples("✓ Contagem salva. Obrigada!"); else ir("hist");
       } catch { folha.querySelector("#c-e").textContent = "Não consegui salvar tudo. Verifique a internet."; e.target.disabled = false; }
     };
