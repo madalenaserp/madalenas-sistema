@@ -674,12 +674,13 @@ async function contagem() {
       <p id="c-voz" class="suave" style="margin:0;font-size:13px" aria-live="polite"></p>
       <div id="c-op" style="display:flex;flex-direction:column;gap:6px"></div>
       ${INSUMOS.length ? "" : `<p class="suave">Ainda não tem nenhum item no estoque. ${soContagem ? "Avise a Daiane." : "Toque em + Item novo para começar."}</p>`}
-      <div>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<div class="cont"><span>${esc(i.nome)} <span class="suave" style="font-size:12px">(${esc(i.unidade)})</span></span><input inputmode="decimal" data-c="${esc(i.id)}"></div><div class="suave" data-obs="${esc(i.id)}" style="font-size:12px;margin:-4px 0 6px" hidden></div>`).join("")}</div>
+      <div>${[...INSUMOS].filter((i) => !i.local || i.local === local).sort((a, b) => (a.prateleira || 999) - (b.prateleira || 999) || a.nome.localeCompare(b.nome)).map((i) => `<div class="cont"><span>${esc(i.nome)} <span class="suave" style="font-size:12px">(${esc(i.unidade)})</span></span><input inputmode="decimal" data-c="${esc(i.id)}"></div><div class="suave" data-obs="${esc(i.id)}" style="font-size:12px;margin:-4px 0 6px" hidden></div>`).join("")}</div>
       ${soContagem ? `<p class="suave" style="font-size:13px">Item que não está na lista? Avise a Daiane.</p>` : `<button class="botao" id="c-novo" style="text-align:center">+ Item novo (não está na lista)</button>`}
       <p class="msg-erro" id="c-e"></p>
       <button class="botao principal" id="c-ok">Salvar contagem</button>
       <button class="botao" id="c-x" style="text-align:center;border:none">Cancelar</button>`;
-    ligaGrupo("#c-l", (v) => { local = v; });
+    // Trocar de local mostra só os itens daquele local, na ordem das prateleiras (lista aprovada em lista-insumos.html).
+    ligaGrupo("#c-l", (v) => { if (v === local) return; const valores = Object.fromEntries([...folha.querySelectorAll("[data-c]")].map((i) => [i.dataset.c, i.value])); local = v; desenhar(); for (const [id, x] of Object.entries(valores)) { const c = folha.querySelector(`[data-c="${id}"]`); if (c) c.value = x; } });
     if (!soContagem) folha.querySelector("#c-novo").onclick = async () => {
       const valores = Object.fromEntries([...folha.querySelectorAll("[data-c]")].map((i) => [i.dataset.c, i.value]));
       const item = await pedirItemNovo(); if (!item) return;
