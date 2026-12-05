@@ -25,6 +25,8 @@ export const TAREFAS_BALCAO = [
 ];
 // Tarefas fixas de uma pessoa, todo dia que ela trabalha (fora do rodízio). Daiane, 10/11/2026.
 export const TAREFAS_FIXAS = [
+  // Daiane, 05/12/2026: o Lucas cuida da farinha de rosca.
+  { id: "farinha_rosca", pessoa: "Lucas", texto: "Farinha de rosca: conferir se os pães que sobraram já estão no ponto, se as caixas estão limpas e organizadas e se já dá para fazer a farinha de rosca (se der, fazer)", fotos: "uma" },
   { id: "supervisao_embalagem", pessoa: "Maurina", texto: "Supervisionar a embalagem 1 a 2 horas depois que os produtos saem da produção: embalados, com etiqueta de validade e etiqueta da balança", fotos: "uma" },
 ];
 const NOMES_DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
