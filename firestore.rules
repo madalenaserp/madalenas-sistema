@@ -9,6 +9,12 @@ service cloud.firestore {
     function papel(lista) { return ativo() && perfil().papel in lista; }
     // O gestor (Fábio) só lê: nenhuma regra de gravação aceita o papel "gestor".
     function edita() { return ativo() && perfil().papel != "gestor"; }
+    // Acesso ao estoque por pessoa. O campo "acessoEstoque" fica no perfil (usuarios/{uid}) e só a Daiane muda (RH → Equipe e acessos).
+    // Sem o campo = como sempre foi (acesso completo). "contagem" = só conta (não lê preços, notas, saldo nem custos).
+    // "nenhum" = sem acesso nenhum ao estoque. Nomes de pessoas não ficam nas regras: o repositório é público.
+    function acessoEstoque() { return perfil().get("acessoEstoque", "total"); }
+    function estoqueTotal() { return ativo() && acessoEstoque() == "total"; }
+    function estoqueContagem() { return ativo() && acessoEstoque() == "contagem"; }
 
     // Perfis: cada um lê o seu; só a dona cria e altera (tela Equipe).
     // Exceção única: a conta daiane@madalenas.app cria o próprio perfil de dona no primeiro acesso.
@@ -230,45 +236,51 @@ service cloud.firestore {
     }
 
     // Estoque: toda a equipe ativa (menos o gestor) registra movimentos; cancelar só dona e líderes; lista de insumos só a dona.
+    // Quem só conta ("contagem") grava apenas contagens e não lê nada do estoque (nem preços): a contagem é às cegas.
     match /estoque/{id} {
-      allow read: if ativo();
+      allow read: if estoqueTotal();
       allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid && (
-           (request.resource.data.tipo == "mov" && request.resource.data.acao in ["entrada", "uso", "transferencia", "perda", "contagem"]
+           (estoqueTotal() && request.resource.data.tipo == "mov" && request.resource.data.acao in ["entrada", "uso", "transferencia", "perda", "contagem"]
             && request.resource.data.qtd is number && request.resource.data.qtd >= 0)
-        || (request.resource.data.tipo == "cancelamento" && papel(["dona", "lider"])));
+        || (estoqueTotal() && request.resource.data.tipo == "cancelamento" && papel(["dona", "lider"]))
+        || (estoqueContagem() && request.resource.data.keys().hasOnly(["tipo", "acao", "insumoId", "nome", "unidade", "qtd", "local", "data", "mes", "hora", "registradoPor", "registradoPorUid", "criadoEm", "gravadoEm"])
+            && request.resource.data.tipo == "mov" && request.resource.data.acao == "contagem"
+            && request.resource.data.local in ["Panificadora", "Confeitaria"]
+            && request.resource.data.qtd is number && request.resource.data.qtd >= 0));
       allow update, delete: if false;
     }
     match /estoque_fotos/{id} {
-      allow read: if ativo();
-      allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid
+      allow read: if estoqueTotal();
+      allow create: if edita() && estoqueTotal() && request.resource.data.registradoPorUid == request.auth.uid
         && request.resource.data.foto is string && request.resource.data.foto.size() < 1000000;
       allow update, delete: if false;
     }
-    // Item novo do estoque: qualquer pessoa da equipe cria (a Daiane arruma depois em Estoque → Insumos).
+    // Item novo do estoque: quem tem acesso total cria (a Daiane arruma depois em Estoque → Insumos).
+    // Quem só conta lê a lista (precisa dela para contar), mas não cria item.
     match /estoque_insumos/{id} {
-      allow read: if ativo();
-      allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid
+      allow read: if estoqueTotal() || estoqueContagem();
+      allow create: if edita() && estoqueTotal() && request.resource.data.registradoPorUid == request.auth.uid
         && request.resource.data.nome is string && request.resource.data.nome.size() > 0
         && request.resource.data.unidade is string && request.resource.data.unidade.size() > 0;
       allow update, delete: if false;
     }
     // Levantamento do estoque (cadastrar tudo antes de passar para o Guappo): a equipe lança; cancelar só dona e líderes.
     match /levantamento/{id} {
-      allow read: if ativo();
-      allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid && (
+      allow read: if estoqueTotal();
+      allow create: if edita() && estoqueTotal() && request.resource.data.registradoPorUid == request.auth.uid && (
            (request.resource.data.tipo == "item" && request.resource.data.nome is string && request.resource.data.nome.size() > 0
             && request.resource.data.qtd is number && request.resource.data.qtd >= 0)
         || (request.resource.data.tipo == "cancelamento" && papel(["dona", "lider"])));
       allow update, delete: if false;
     }
     match /levantamento_fotos/{id} {
-      allow read: if ativo();
-      allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid
+      allow read: if estoqueTotal();
+      allow create: if edita() && estoqueTotal() && request.resource.data.registradoPorUid == request.auth.uid
         && request.resource.data.foto is string && request.resource.data.foto.size() < 1000000;
       allow update, delete: if false;
     }
     match /estoque_cadastro/{id} {
-      allow read: if ativo();
+      allow read: if estoqueTotal() || estoqueContagem();
       allow create, update: if papel(["dona"]) && request.resource.data.alteradoPorUid == request.auth.uid;
       allow delete: if false;
     }
