@@ -619,11 +619,8 @@ async function mostrarMes() {
 // Dados que saem no fechamento (como no ERP anterior): a padaria e a empresa cliente.
 const PADARIA = "DAIANE ABILIO PADARIA E RESTAURANTE LTDA (Madalena's Coffee Shop)\nCNPJ 55.612.496/0001-46 · IE 14.904.12-3\nRua Abílio José de Matos, 2544, Porto da Pedra, São Gonçalo/RJ, 24436-000\nTel. (21) 97209-8291";
 const PADRAO_EMP = {
-  ABG: { razao: "ABG SERVICES OFFSHORE GENERAL SOLUTIONS LTDA", cnpj: "42.597.739/0001-72", endereco: "Rua Magalhães Bastos, Boa Vista, 24466-250" },
-  LANDSEAAIR: { razao: "LandSeaAir Technology Ltda", fantasia: "LandSeaAir", cnpj: "39.230.614/0001-03", endereco: "Rua Ponta Grossa, 3806, Boa Vista, São Gonçalo/RJ, 24466-180", corte: 20 },
-  TWAS: { razao: "TWAS REPAIR SERVICOS NAVAIS E INDUSTRIAIS LTDA", cnpj: "31.839.501/0001-90", endereco: "Travessa Frederico Marques, 84, Boa Vista, São Gonçalo/RJ, 24466-180 · (21) 99014-7162" },
-  Artemis: { razao: "ARTERMIS FORNECIMENTO DE SUPRIMENTOS LTDA", cnpj: "50.424.801/0001-52", endereco: "Rua Magalhães Bastos, 77, Boa Vista, São Gonçalo/RJ, 24466-250 · (21) 99202-1211" },
-  TECMAR: { razao: "TECMAR SERVICOS NAVAIS OFFSHORE LTDA", cnpj: "12.795.238/0001-30", endereco: "Rua Professora Maria Joaquina, 340, Boa Vista, São Gonçalo/RJ, 24466-260" },
+  // Desde 05/12/2026 razão social, CNPJ, endereço e telefone das empresas ficam só na área protegida (restrito/empresas).
+  LANDSEAAIR: { fantasia: "LandSeaAir", corte: 20 },
 };
 // Onde fica cada dado da empresa (Daiane, 05/12/2026):
 // - config/empresas (toda a equipe com login lê): só nome fantasia, setores e dia de corte.

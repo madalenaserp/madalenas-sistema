@@ -42,9 +42,16 @@ const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const semAcento = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const rodizioPadrao = (p) => ["Balcão", "Lanches"].includes(p.setor) || p.nome === "Fabrícia";
 
-let lista = EQUIPE.filter((p) => p.setor !== "Gestão").map((p) => ({ ...p, rodizio: p.rodizio ?? rodizioPadrao(p) }));
-const atual = await ler("config", "equipe").catch(() => null);
+let falhou = false;
+const atual = await ler("config", "equipe").catch(() => { falhou = true; return null; });
+// A lista que vale é sempre a do servidor (desde 05/12/2026 os nomes não ficam mais no código).
+let lista = (atual?.lista?.length ? atual.lista : EQUIPE.filter((p) => p.setor !== "Gestão")).map((p) => ({ ...p, rodizio: p.rodizio ?? rodizioPadrao(p) }));
 if (atual?.alteradoEm) document.getElementById("quando").textContent = `Última alteração: ${dataBR(atual.alteradoEm.slice(0, 10))} por ${atual.alteradoPor}.`;
+// Sem internet não dá para salvar: gravar uma lista incompleta tiraria gente da equipe.
+if (falhou) {
+  document.getElementById("quando").textContent = "Sem internet: não consegui carregar a lista do servidor. Para não perder ninguém, salvar fica bloqueado até a internet voltar.";
+  document.getElementById("salvar").disabled = true;
+}
 
 function desenhar() {
   const el = document.getElementById("lista");

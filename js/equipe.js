@@ -2,41 +2,33 @@
 // papel: "dona" (tudo), "gestor" (só vê: painel e telas, sem lançar nada), "lider" (marca presença), "equipe".
 // No sistema ligado ao Firebase, o papel que vale é o da coleção "usuarios" (as regras do servidor
 // leem de lá). Esta lista serve para a tela de presença e para o modo teste.
-// Desde 10/11/2026 a Daiane troca as pessoas em RH → Quem é da equipe (fica no servidor, em config/equipe);
-// esta lista abaixo só vale enquanto ela não salvar a dela (ou sem internet / antes do login).
+// A lista da equipe fica no servidor, em config/equipe (RH → Quem é da equipe), protegida pelo login.
+// Desde 05/12/2026 os nomes da equipe não ficam mais no código (o repositório é público): aqui só a gestão.
+// Sem internet, vale a última lista que este aparelho conseguiu carregar depois do login.
 import { ler } from "./db.js";
 
 const PADRAO = [
   { nome: "Daiane", usuario: "daiane", setor: "Gestão", papel: "dona" },
   { nome: "Fábio", usuario: "fabio", setor: "Gestão", papel: "gestor" },
-  { nome: "Dara", usuario: "dara", setor: "Caixa", papel: "lider" },
-  { nome: "Fabrícia", usuario: "fabricia", setor: "Caixa", papel: "equipe" },
-  { nome: "Jéssica", usuario: "jessica", setor: "Balcão", papel: "lider" },
-  { nome: "Natália", usuario: "natalia", setor: "Balcão", papel: "equipe" },
-  { nome: "Flávia", usuario: "flavia", setor: "Balcão", papel: "equipe" },
-  { nome: "Lucas", usuario: "lucas", setor: "Balcão", papel: "equipe" },
-  { nome: "Maurina", usuario: "maurina", setor: "Balcão", papel: "equipe" },
-  { nome: "Ana Clésia", usuario: "anaclesia", setor: "Lanches", papel: "equipe" },
-  { nome: "Maria Helena", usuario: "mariahelena", setor: "Lanches", papel: "equipe" },
-  { nome: "Daniel", usuario: "daniel", setor: "Produção", papel: "equipe" },
-  { nome: "Pablo", usuario: "pablo", setor: "Produção", papel: "equipe" },
-  { nome: "Rinaldo", usuario: "rinaldo", setor: "Produção", papel: "equipe" },
-  { nome: "Maxwell", usuario: "maxwell", setor: "Produção", papel: "equipe" },
-  { nome: "Gabriel", usuario: "gabriel", setor: "Produção", papel: "equipe" },
-  { nome: "Eduardo", usuario: "eduardo", setor: "Confeitaria", papel: "equipe" },
 ];
 
-// Guarda a lista por 10 minutos neste aparelho para a troca de tela não esperar o servidor toda vez.
+// Guarda a lista por 10 minutos (sessionStorage) para a troca de tela não esperar o servidor toda vez,
+// e a última lista boa (localStorage) para quando a internet cair.
 const CHAVE_EQ = "madalenas.equipe";
+const CHAVE_ULTIMA = "madalenas.equipe.ultima";
 async function carregarEquipe() {
-  const montar = (lista) => [...PADRAO.filter((p) => p.setor === "Gestão"), ...lista.filter((p) => p.nome && p.setor !== "Gestão")];
-  try { const c = JSON.parse(sessionStorage.getItem(CHAVE_EQ) || "null"); if (c && Date.now() - c.em < 10 * 60 * 1000) return c.lista ? montar(c.lista) : PADRAO; } catch {}
+  const montar = (lista) => [...PADRAO, ...lista.filter((p) => p.nome && p.setor !== "Gestão")];
+  const ultima = () => { try { const l = JSON.parse(localStorage.getItem(CHAVE_ULTIMA) || "null"); return Array.isArray(l) && l.length ? montar(l) : PADRAO; } catch { return PADRAO; } };
+  try { const c = JSON.parse(sessionStorage.getItem(CHAVE_EQ) || "null"); if (c && Date.now() - c.em < 10 * 60 * 1000) return c.lista ? montar(c.lista) : ultima(); } catch {}
   try {
     const d = await ler("config", "equipe");
     try { sessionStorage.setItem(CHAVE_EQ, JSON.stringify({ em: Date.now(), lista: d?.lista?.length ? d.lista : null })); } catch {}
-    if (d?.lista?.length) return montar(d.lista);
-  } catch { /* antes do login ou sem internet: usa a lista padrão (e não guarda) */ }
-  return PADRAO;
+    if (d?.lista?.length) {
+      try { localStorage.setItem(CHAVE_ULTIMA, JSON.stringify(d.lista.map((p) => ({ nome: p.nome, usuario: p.usuario, setor: p.setor, papel: p.papel, rodizio: p.rodizio })))); } catch {}
+      return montar(d.lista);
+    }
+  } catch { /* antes do login ou sem internet: usa a última lista guardada neste aparelho */ }
+  return ultima();
 }
 export const esquecerEquipeGuardada = () => { try { sessionStorage.removeItem(CHAVE_EQ); } catch {} };
 export const EQUIPE_PADRAO = PADRAO;

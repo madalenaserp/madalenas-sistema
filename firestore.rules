@@ -336,7 +336,10 @@ service cloud.firestore {
     // Quem é da equipe (nomes, setor, função, rodízio): todos leem; só a Daiane troca. Cada versão vai para o histórico.
     match /config/{id} {
       allow read: if ativo();
-      allow create, update: if papel(["dona"]) && request.resource.data.alteradoPorUid == request.auth.uid;
+      allow create, update: if papel(["dona"]) && request.resource.data.alteradoPorUid == request.auth.uid
+        // config/empresas só aceita a gravação da tela nova (versao 2), que separa os dados: CNPJ, endereço e telefone
+        // vão para restrito/empresas. Uma tela antiga aberta num celular não consegue gravar o CNPJ de volta aqui.
+        && (id != "empresas" || request.resource.data.get("versao", 0) == 2);
       allow delete: if false;
     }
     match /config_historico/{id} {
