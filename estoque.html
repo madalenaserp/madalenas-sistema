@@ -81,6 +81,14 @@ import { acrescentar, listarEntre, ler, salvarComHistorico } from "./js/db.js";
 import { INSUMOS_PADRAO, LOCAIS, UNIDADES, carregarListaInsumos, criarInsumo } from "./js/insumos.js";
 
 const eu = await exigirUsuario();
+// Acesso ao estoque por pessoa (a Daiane define em RH → Equipe e acessos): "total" (como sempre), "contagem" (só conta, às cegas) ou "nenhum".
+// O servidor (firestore.rules) também barra: esta tela só esconde o que a pessoa não pode usar.
+const acesso = eu.acessoEstoque || "total";
+if (acesso === "nenhum") {
+  document.querySelector("main").innerHTML = `<div class="cartao"><h2>Estoque</h2><p class="suave">Você não tem acesso a esta tela. Fale com a Daiane.</p></div>`;
+  await new Promise(() => {});
+}
+const soContagem = acesso === "contagem";
 const lanca = !pode.somenteLeitura(eu);          // o Fábio só vê
 const podeCancelar = pode.registrarNoLivro(eu);  // dona e líderes
 const veCusto = pode.verPainel(eu);              // Daiane e Fábio
@@ -403,29 +411,30 @@ function relogio(el, texto) { const t0 = Date.now(); el.textContent = `${texto} 
 const motivoIA = (ia, err) => `(${ia.etapa ? `parou em: ${ia.etapa}; ` : ""}${String(err?.message || err).slice(0, 80)})`;
 
 async function contagem() {
-  const sal = saldos(await movimentos());
+  // Quem só conta não lê o estoque: a contagem é às cegas (sem saldo esperado nem diferença).
+  const sal = soContagem ? () => 0 : saldos(await movimentos());
   let local = localPadrao;
   const desenhar = () => {
     folha.innerHTML = `<h2>Contagem</h2><p class="suave" style="margin:0">Conte o que tem de verdade na prateleira. Deixe em branco o que não contou.</p>
       ${grupo("c-l", LOCAIS, local)}
-      ${campoCodigo("c-cod")}
+      ${soContagem ? "" : campoCodigo("c-cod")}
       <label class="camera" id="c-cam" style="padding:12px">📷 <span>Contar pela foto da prateleira (o sistema sugere, você confere)</span><input type="file" accept="image/*" capture="environment"></label>
       <p id="c-ia" class="suave" style="margin:0;font-size:13px"></p>
-      ${INSUMOS.length ? "" : `<p class="suave">Ainda não tem nenhum item no estoque. Toque em + Item novo para começar.</p>`}
+      ${INSUMOS.length ? "" : `<p class="suave">Ainda não tem nenhum item no estoque. ${soContagem ? "Avise a Daiane." : "Toque em + Item novo para começar."}</p>`}
       <div>${[...INSUMOS].sort((a, b) => a.nome.localeCompare(b.nome)).map((i) => `<div class="cont"><span>${esc(i.nome)} <span class="suave" style="font-size:12px">(${esc(i.unidade)})</span></span><input inputmode="decimal" data-c="${esc(i.id)}"></div><div class="suave" data-obs="${esc(i.id)}" style="font-size:12px;margin:-4px 0 6px" hidden></div>`).join("")}</div>
-      <button class="botao" id="c-novo" style="text-align:center">+ Item novo (não está na lista)</button>
+      ${soContagem ? `<p class="suave" style="font-size:13px">Item que não está na lista? Avise a Daiane.</p>` : `<button class="botao" id="c-novo" style="text-align:center">+ Item novo (não está na lista)</button>`}
       <p class="msg-erro" id="c-e"></p>
       <button class="botao principal" id="c-ok">Salvar contagem</button>
       <button class="botao" id="c-x" style="text-align:center;border:none">Cancelar</button>`;
     ligaGrupo("#c-l", (v) => { local = v; });
-    folha.querySelector("#c-novo").onclick = async () => {
+    if (!soContagem) folha.querySelector("#c-novo").onclick = async () => {
       const valores = Object.fromEntries([...folha.querySelectorAll("[data-c]")].map((i) => [i.dataset.c, i.value]));
       const item = await pedirItemNovo(); if (!item) return;
       desenhar();
       for (const [id, v] of Object.entries(valores)) { const c = folha.querySelector(`[data-c="${id}"]`); if (c) c.value = v; }
       folha.querySelector(`[data-c="${item.id}"]`)?.focus();
     };
-    ligaCodigo("c-cod", (v, id) => {
+    if (!soContagem) ligaCodigo("c-cod", (v, id) => {
       const msg = folha.querySelector("#c-cod-msg"), c = folha.querySelector("#c-cod");
       if (!id) { msg.innerHTML = "<b>Código novo.</b> Conte pela lista; registre uma compra ou uso com esse código para ele ser reconhecido."; c.select(); return; }
       const campo = folha.querySelector(`[data-c="${id}"]`);
@@ -463,10 +472,11 @@ async function contagem() {
         for (const i of itens) {
           const id = i.dataset.c, qtd = numero(i.value), antes = sal(id, local);
           await acrescentar("estoque", { tipo: "mov", acao: "contagem", insumoId: id, nome: ins(id).nome, unidade: ins(id).unidade, qtd, local,
-            esperado: Math.round(antes * 1000) / 1000, diferenca: Math.round((qtd - antes) * 1000) / 1000,
+            ...(soContagem ? {} : { esperado: Math.round(antes * 1000) / 1000, diferenca: Math.round((qtd - antes) * 1000) / 1000 }),
             data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() });
         }
-        fundo.hidden = true; ir("hist");
+        fundo.hidden = true;
+        if (soContagem) contagemSimples("✓ Contagem salva. Obrigada!"); else ir("hist");
       } catch { folha.querySelector("#c-e").textContent = "Não consegui salvar tudo. Verifique a internet."; e.target.disabled = false; }
     };
   };
@@ -561,9 +571,22 @@ function abaCad() {
 const ABAS = { saldo: abaSaldo, mov: abaMov, hist: abaHist, custo: abaCusto, cad: abaCad };
 function ir(aba) { document.querySelectorAll("#abas button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.aba === aba)); ABAS[aba](); }
 document.getElementById("abas").onclick = (e) => { const a = e.target.closest("button")?.dataset.aba; if (a) ir(a); };
+// Tela de quem só conta: sem abas, sem saldo, sem preços, sem levantamento.
+function contagemSimples(aviso = "") {
+  document.getElementById("abas").hidden = true;
+  document.querySelector('a[href="levantamento.html"]')?.setAttribute("hidden", "");
+  sec.innerHTML = `<div class="cartao"><h2 style="margin:0 0 6px">Contagem do estoque</h2>
+    ${aviso ? `<p class="ok" style="margin:0 0 8px"><b>${aviso}</b></p>` : ""}
+    <p class="suave" style="margin:0 0 10px">Conte o que tem de verdade na prateleira e salve.</p>
+    <button class="botao principal" id="cs-ir" style="text-align:center">📋 Fazer a contagem</button></div>`;
+  sec.querySelector("#cs-ir").onclick = contagem;
+}
 await carregarInsumos();
-await carregarCodigos();
-ir(location.hash === "#registrar" && lanca ? "mov" : "saldo");
+if (soContagem) contagemSimples();
+else {
+  await carregarCodigos();
+  ir(location.hash === "#registrar" && lanca ? "mov" : "saldo");
+}
 </script>
 </body>
 </html>

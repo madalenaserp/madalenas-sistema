@@ -78,6 +78,8 @@ import { pode } from "./js/equipe.js";
 import { acrescentar, listar, ler } from "./js/db.js";
 
 const eu = await exigirUsuario();
+// Quem só conta (ou não tem acesso ao estoque) não usa o levantamento: volta para a tela de Estoque.
+if (["contagem", "nenhum"].includes(eu.acessoEstoque)) { location.href = "estoque.html"; await new Promise(() => {}); }
 const lanca = !pode.somenteLeitura(eu);
 const podeCancelar = ["dona", "lider"].includes(eu.papel);
 const LOTE = "inicial";

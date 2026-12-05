@@ -77,6 +77,14 @@ async function carregar() {
         carregar();
       };
       linha.append(b);
+      if (u.ativo !== false && u.papel !== "gestor") {
+        const s = document.createElement("select");
+        s.title = "O que esta pessoa pode fazer na tela de Estoque";
+        s.innerHTML = `<option value="total">Estoque: como hoje</option><option value="contagem">Estoque: só contagem</option><option value="nenhum">Estoque: sem acesso</option>`;
+        s.value = u.acessoEstoque || "total";
+        s.onchange = async () => { await f.fs.updateDoc(f.fs.doc(f.db, "usuarios", u.uid), { acessoEstoque: s.value }); carregar(); };
+        linha.append(s);
+      }
       if (u.ativo !== false && !u.trocarSenha) {
         const t = document.createElement("button");
         t.textContent = "Pedir nova senha";
