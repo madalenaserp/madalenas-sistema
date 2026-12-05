@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madalena's · Lista de insumos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Amaranth:ital,wght@1,700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#2c180e">
+<link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone-apple.png"><meta name="apple-mobile-web-app-title" content="Madalena's"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="estilo.css">
+<script src="https://browser.sentry-cdn.com/11.1.0/bundle.min.js" crossorigin="anonymous"></script>
+<script src="js/sentry.js"></script>
+<style>
+  [hidden] { display:none !important; }
+  .it { background:var(--cartao); border:1px solid var(--linha); border-radius:10px; padding:8px 10px; display:grid; grid-template-columns:28px 1fr; gap:4px 8px; align-items:center; }
+  .it.fora { opacity:.45; }
+  .it input[type=checkbox] { width:22px; height:22px; }
+  .it .campos { display:grid; grid-template-columns:1fr 92px; gap:6px; }
+  .it .campos2 { grid-column:2; display:grid; grid-template-columns:1fr 70px 70px; gap:6px; }
+  .it input, .it select { padding:7px 8px; font-size:15px; border:1px solid var(--linha); border-radius:8px; width:100%; box-sizing:border-box; }
+  .it .de { grid-column:2; font-size:12px; color:var(--suave); }
+  .rot { font-size:11px; color:var(--suave); }
+  .barra { position:sticky; bottom:0; background:var(--fundo); padding:10px 0; }
+</style>
+</head>
+<body>
+<header><div data-logo="pequeno"></div><h1>Lista de insumos</h1><a href="estoque.html">Voltar</a></header>
+<main>
+  <div class="cartao">
+    <h2 style="margin:0 0 6px">Lista inicial do estoque</h2>
+    <p class="suave" style="margin:0">Juntei tudo o que já apareceu no sistema: os itens do estoque, os ingredientes das fichas técnicas e o que veio nas notas de compra. Itens com o mesmo nome viraram um só.</p>
+    <p class="suave" style="margin:6px 0 0"><b>Você só precisa:</b> desmarcar o que não é insumo, arrumar nome e unidade, escolher onde fica (loja ou confeitaria) e o número da prateleira (a contagem segue essa ordem). O mínimo pode ficar em branco: ele vai ser sugerido pelo consumo.</p>
+  </div>
+  <div id="resumo" class="suave">Juntando…</div>
+  <div id="lista" style="display:flex;flex-direction:column;gap:6px"></div>
+  <button class="botao" id="mais" style="text-align:center">+ Acrescentar item que não está aqui</button>
+  <div class="barra"><p class="msg-erro" id="erro" style="margin:0 0 6px"></p><button class="botao principal" id="ok" style="width:100%;text-align:center">✅ Aprovar esta lista</button></div>
+</main>
+<script type="module" src="js/marca.js"></script>
+<script type="module">
+import { exigirUsuario } from "./js/sessao.js";
+import { listarEntre, ler, salvarComHistorico } from "./js/db.js";
+import { carregarListaInsumos, UNIDADES, LOCAIS } from "./js/insumos.js";
+
+const eu = await exigirUsuario();
+if (eu.papel !== "dona") { location.href = "estoque.html"; await new Promise(() => {}); }
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const chave = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Ingrediente das fichas que não é comprado (não entra no estoque).
+const NAO_E_INSUMO = new Set(["agua", "agua gelada", "agua morna"]);
+const UN_FICHA = { g: "kg", kg: "kg", ml: "L", l: "L", L: "L", un: "unidade", unidade: "unidade" };
+
+const [atuais, fichas, estoque, cad] = await Promise.all([
+  carregarListaInsumos().catch(() => []),
+  listarEntre("fichas", "data", "2000-01-01", "9999-12-31").catch(() => []),
+  listarEntre("estoque", "data", "2000-01-01", "9999-12-31").catch(() => []),
+  ler("estoque_cadastro", "insumos").catch(() => null),
+]);
+const itens = new Map(); // chave do nome → item
+const pegar = (nome) => { const k = chave(nome); if (!k || NAO_E_INSUMO.has(k)) return null; if (!itens.has(k)) itens.set(k, { nome: String(nome).trim(), unidade: "", local: LOCAIS[0], prateleira: "", minimo: "", fichas: new Set(), compras: 0, noEstoque: false, ficar: true }); return itens.get(k); };
+// 1) itens que já existem no estoque (com id: a contagem antiga continua ligada a eles)
+for (const i of atuais) { const x = pegar(i.nome); if (!x) continue; Object.assign(x, { id: i.id, nome: i.nome, unidade: i.unidade || x.unidade, minimo: i.minimo || "", local: i.local || x.local, prateleira: i.prateleira ?? "", noEstoque: true }); }
+// 2) ingredientes da última versão de cada ficha técnica
+const ultimaFicha = {};
+for (const f of fichas.filter((f) => f.tipo === "ficha").sort((a, b) => (a.criadoEm || "").localeCompare(b.criadoEm || ""))) ultimaFicha[f.produto] = f;
+for (const f of Object.values(ultimaFicha)) for (const ing of [...(f.ingredientes || []), ...(f.recheio || [])]) {
+  const x = pegar(ing.nome); if (!x) continue; x.fichas.add(f.produto); if (!x.unidade) x.unidade = UN_FICHA[ing.un] || ing.un || "";
+}
+// 3) o que entrou nas compras
+const cancel = new Set(estoque.filter((r) => r.tipo === "cancelamento").map((r) => r.refId));
+for (const m of estoque.filter((r) => r.tipo === "mov" && r.acao === "entrada" && !cancel.has(r.id))) { const x = pegar(m.nome); if (!x) continue; x.compras++; if (!x.unidade) x.unidade = m.unidade || ""; if (!x.id && m.insumoId) x.id = m.insumoId; }
+
+let lista = [...itens.values()].sort((a, b) => (Number(a.prateleira) || 999) - (Number(b.prateleira) || 999) || a.nome.localeCompare(b.nome));
+const opcoes = (arr, sel) => arr.map((v) => `<option${v === sel ? " selected" : ""}>${esc(v)}</option>`).join("");
+function desenhar() {
+  const ficam = lista.filter((x) => x.ficar).length;
+  document.getElementById("resumo").innerHTML = `<b>${lista.length} itens encontrados</b> · ${ficam} na lista${cad?.aprovadaEm ? ` · última aprovação: ${esc(new Date(cad.aprovadaEm).toLocaleDateString("pt-BR"))}` : ""}`;
+  document.getElementById("lista").innerHTML = lista.map((x, k) => `<div class="it${x.ficar ? "" : " fora"}" data-k="${k}">
+    <input type="checkbox" data-f="ficar"${x.ficar ? " checked" : ""} aria-label="Fica na lista">
+    <div class="campos"><input data-f="nome" value="${esc(x.nome)}" aria-label="Nome"><select data-f="unidade"><option value="">unidade?</option>${opcoes([...new Set([...UNIDADES, x.unidade].filter(Boolean))], x.unidade)}</select></div>
+    <span></span><div class="campos2"><select data-f="local">${opcoes(LOCAIS, x.local)}</select><input data-f="prateleira" inputmode="numeric" placeholder="Prat." value="${esc(x.prateleira)}" aria-label="Prateleira"><input data-f="minimo" inputmode="decimal" placeholder="Mín." value="${esc(x.minimo)}" aria-label="Mínimo"></div>
+    <span></span><div class="de">${[x.noEstoque && "já está no estoque", x.compras && `${x.compras} compra(s)`, x.fichas.size && `fichas: ${[...x.fichas].slice(0, 3).join(", ")}${x.fichas.size > 3 ? "…" : ""}`].filter(Boolean).join(" · ") || "acrescentado agora"}</div>
+  </div>`).join("") || `<div class="cartao"><p class="suave" style="margin:0">Não achei nada no sistema ainda. Use "+ Acrescentar item".</p></div>`;
+  document.querySelectorAll(".it").forEach((el) => {
+    const x = lista[+el.dataset.k];
+    el.querySelectorAll("[data-f]").forEach((c) => (c.onchange = () => { const f = c.dataset.f; x[f] = f === "ficar" ? c.checked : c.value; if (f === "ficar") desenhar(); }));
+  });
+}
+desenhar();
+document.getElementById("mais").onclick = () => { const n = prompt("Nome do item:"); if (!n?.trim()) return; const x = pegar(n); if (x) { x.ficar = true; if (!lista.includes(x)) lista.push(x); } desenhar(); document.querySelector(".it:last-child input[data-f=nome]")?.focus(); };
+const numero = (t) => { t = String(t ?? "").trim(); return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t); };
+document.getElementById("ok").onclick = async (e) => {
+  const err = document.getElementById("erro"); err.textContent = "";
+  const ficam = lista.filter((x) => x.ficar);
+  const sem = ficam.filter((x) => !x.nome.trim() || !x.unidade);
+  if (!ficam.length) return (err.textContent = "A lista ficou vazia.");
+  if (sem.length) return (err.textContent = `Falta a unidade de: ${sem.slice(0, 4).map((x) => x.nome).join(", ")}${sem.length > 4 ? "…" : ""}.`);
+  if (!confirm(`Aprovar a lista com ${ficam.length} itens? Ela passa a valer na contagem e nas compras.`)) return;
+  e.target.disabled = true;
+  const novaLista = ficam.map((x) => ({ id: x.id || "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nome: x.nome.trim(), unidade: x.unidade, minimo: numero(x.minimo) || 0, local: x.local, prateleira: Number(x.prateleira) || null }));
+  const removidos = [...new Set([...(cad?.removidos || []), ...atuais.map((i) => i.id).filter((id) => !novaLista.some((n) => n.id === id))])];
+  try {
+    await salvarComHistorico("estoque_cadastro", "insumos", { versao: 2, lista: novaLista, removidos, aprovadaEm: new Date().toISOString(), alteradoPor: eu.nome, alteradoPorUid: eu.uid, alteradoEm: new Date().toISOString() });
+    document.querySelector("main").innerHTML = `<div class="cartao"><h2>✓ Lista aprovada</h2><p class="suave">${novaLista.length} itens. A próxima etapa é a primeira contagem.</p><a class="botao principal" href="estoque.html" style="text-align:center">Voltar para o Estoque</a></div>`;
+  } catch { e.target.disabled = false; err.textContent = "Não consegui salvar. Verifique a internet e tente de novo."; }
+};
+</script>
+</body>
+</html>
