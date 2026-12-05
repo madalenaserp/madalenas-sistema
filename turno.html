@@ -40,7 +40,7 @@ const secoes = [
   // Equipe do salão e do caixa: poucos botões; dentro de cada um, as partes ficam em abas (js/grupos.js).
   { titulo: "✅ Meu dia", desc: [pode.marcarPresenca(eu) && "presença da equipe", "checklist de abertura, rondas e fechamento", (pode.verLivroCompleto(eu) || ["Balcão", "Lanches"].includes(eu.setor) || eu.nome === "Fabrícia") && "suas tarefas do rodízio"].filter(Boolean).join(", "), link: pode.marcarPresenca(eu) ? "presenca.html" : "checklists.html", mostrar: !pode.producao(eu) || pode.verPainel(eu) },
   { titulo: "💰 Caixa", desc: [pode.verCaixa(eu) && "saídas (sangria, vale, compra, fornecedor)", pode.verConsumo(eu) && "consumo da equipe"].filter(Boolean).join(" e "), link: pode.verCaixa(eu) ? "caixa.html" : "consumo.html", mostrar: pode.verCaixa(eu) || pode.verConsumo(eu) },
-  { titulo: "📖 Livro do dia", desc: pode.verLivroCompleto(eu) ? "Ordens, ocorrências e passagem de turno" : "Ordens da Daiane para você", link: "livro.html" },
+  { titulo: "📖 Livro do dia", desc: pode.lerLivroTodo(eu) ? "Ordens, ocorrências e passagem de turno" : "Ordens da Daiane para você", link: "livro.html" },
   { titulo: "📦 Pedidos", desc: pode.notasEmpresas(eu) ? "Pedidos do balcão (mesas), encomendas, notas das empresas e cadastro de clientes" : "Pedidos do balcão (mesas), encomendas e cadastro de clientes", link: "balcao.html", mostrar: !pode.producao(eu) || pode.verPainel(eu) },
   { titulo: "🥖 Estoque e perdas", desc: "Perdas e sobras, compras, tirar do estoque e contagem", link: pode.producao(eu) && !pode.verPainel(eu) ? "estoque.html" : "perdas.html" },
   // Produção e confeitaria: tudo dentro de "Produção" (produção do dia, limpeza, estoque, perdas, encomendas, fichas).

@@ -47,6 +47,7 @@ export const pessoa = (nome) => EQUIPE.find((p) => p.nome === nome);
 export const EQUIPE_DO_TURNO = EQUIPE.filter((p) => p.setor !== "Gestão");
 
 // O que cada função pode fazer.
+export const LIVRO_EXTRA = ["Flávia"];
 export const pode = {
   marcarPresenca: (u) => ["dona", "lider"].includes(u?.papel),
   verPainel: (u) => ["dona", "gestor"].includes(u?.papel),
@@ -56,6 +57,9 @@ export const pode = {
   darOrdens: (u) => u?.papel === "dona",
   registrarNoLivro: (u) => ["dona", "lider"].includes(u?.papel),
   verLivroCompleto: (u) => ["dona", "gestor", "lider"].includes(u?.papel),
+  // Livro: quem escreve ocorrências e passagem de turno além das líderes (Daiane, 05/12/2026: Flávia).
+  escreverLivro: (u) => ["dona", "lider"].includes(u?.papel) || LIVRO_EXTRA.includes(u?.nome),
+  lerLivroTodo: (u) => ["dona", "gestor", "lider"].includes(u?.papel) || LIVRO_EXTRA.includes(u?.nome),
   darVisto: (u) => u?.papel === "dona",
   // RH: só a Daiane (escala, logins e, depois, cadastro, uniformes, férias e vales).
   rh: (u) => u?.papel === "dona",

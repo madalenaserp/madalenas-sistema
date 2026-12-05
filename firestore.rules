@@ -50,8 +50,10 @@ service cloud.firestore {
     }
 
     // Livro de Ordens e Ocorrências: só se acrescenta. Correção é um registro novo.
+    // Livro: além das líderes, estas pessoas escrevem ocorrências e passagem (Daiane, 05/12/2026).
+    function livroExtra() { return edita() && perfil().nome in ["Flávia"]; }
     match /livro/{id} {
-      allow read: if papel(["dona", "gestor", "lider"])
+      allow read: if papel(["dona", "gestor", "lider"]) || livroExtra()
         || (ativo() && resource.data.tipo in ["ordem", "ciente", "feito", "cancelamento"]);
       allow create: if edita() && request.resource.data.autorUid == request.auth.uid && (
            request.resource.data.tipo in ["ciente", "feito"]
@@ -59,7 +61,7 @@ service cloud.firestore {
         || (request.resource.data.tipo == "cancelamento" && papel(["dona", "lider"])
             && request.resource.data.motivo is string && request.resource.data.motivo.size() > 0)
         || (request.resource.data.tipo == "ordem" && papel(["dona"]))
-        || (request.resource.data.tipo in ["ocorrencia", "passagem", "fechamento", "correcao"] && papel(["dona", "lider"]))
+        || (request.resource.data.tipo in ["ocorrencia", "passagem", "fechamento", "correcao"] && (papel(["dona", "lider"]) || livroExtra()))
         || (request.resource.data.tipo == "visto" && papel(["dona"])));
       allow update, delete: if false;
     }

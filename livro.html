@@ -83,12 +83,12 @@ function correcoes(id) {
     `<div class="correcao"><b>Correção</b> (${esc(c.autor)}, ${hora(c.em)}): ${esc(c.texto)}</div>`).join("");
 }
 function botaoCorrigir(id, tipo) {
-  const corrigir = pode.registrarNoLivro(eu) || pode.darOrdens(eu) ? `<button data-corrigir="${id}">Corrigir</button>` : "";
+  const corrigir = pode.escreverLivro(eu) || pode.darOrdens(eu) ? `<button data-corrigir="${id}">Corrigir</button>` : "";
   const podeCancelar = tipo === "ordem" ? eu.papel === "dona" : pode.registrarNoLivro(eu);
   return corrigir + (podeCancelar ? `<button data-cancelar="${id}">Cancelar</button>` : "");
 }
 
-const ordensVisiveis = () => deTipo("ordem").filter((o) => pode.verLivroCompleto(eu) || o.para === "Todos" || o.para === eu.nome);
+const ordensVisiveis = () => deTipo("ordem").filter((o) => pode.lerLivroTodo(eu) || o.para === "Todos" || o.para === eu.nome);
 
 const telas = {
   ordens() {
@@ -125,7 +125,7 @@ const telas = {
 
   ocorrencias() {
     let html = "";
-    if (pode.registrarNoLivro(eu)) html += `
+    if (pode.escreverLivro(eu)) html += `
       <form class="cartao" data-form="ocorrencia">
         <h2>Nova ocorrência</h2>
         <div class="linha2">
@@ -155,7 +155,7 @@ const telas = {
     let html = "";
     if (pendenciasDeOntem.length) html += `<div class="cartao registro urgente"><h2 style="margin:0 0 4px">Pendências deixadas no dia anterior</h2>
       ${pendenciasDeOntem.map((p) => `<div><b>${esc(p.pendencias)}</b> <span class="meta">(${esc(p.autor)}, ${hora(p.em)})</span></div>`).join("")}</div>`;
-    if (pode.registrarNoLivro(eu)) html += `
+    if (pode.escreverLivro(eu)) html += `
       <form class="cartao" data-form="passagem">
         <h2>Passagem de turno</h2>
         <select name="momento"><option value="passagem" ${turnoAgora() === "Manhã" ? "selected" : ""}>Troca de turno (manhã → tarde)</option><option value="fechamento" ${turnoAgora() === "Tarde" ? "selected" : ""}>Fechamento (fica para amanhã)</option></select>
@@ -182,7 +182,7 @@ const telas = {
   },
 };
 
-const NOMES = pode.verLivroCompleto(eu)
+const NOMES = pode.lerLivroTodo(eu)
   ? { ordens: "Ordens", ocorrencias: "Ocorrências", passagem: "Passagem de turno" }
   : { ordens: "Minhas ordens" };
 
@@ -199,12 +199,12 @@ function desenhar() {
 
 async function carregar() {
   // A equipe só vê as ordens; ocorrências e passagens ficam para líderes e gestão.
-  registros = pode.verLivroCompleto(eu)
+  registros = pode.lerLivroTodo(eu)
     ? await listar("livro", "data", campoDia.value)
     : await listar("livro", "data", campoDia.value, "tipo", ["ordem", "ciente", "feito", "cancelamento"]);
   // Pendências do fechamento do dia anterior (quem abre vê em destaque na Passagem de turno).
   pendenciasDeOntem = [];
-  if (pode.verLivroCompleto(eu)) {
+  if (pode.lerLivroTodo(eu)) {
     const [a, m, d] = campoDia.value.split("-").map(Number), x = new Date(a, m - 1, d - 1);
     const ontem = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
     const regsOntem = await listar("livro", "data", ontem).catch(() => []);
