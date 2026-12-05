@@ -81,7 +81,16 @@ exports.lerNota = onCall(
     let x;
     try { x = JSON.parse(texto); } catch { throw new HttpsError("internal", "Resposta da IA incompleta."); }
     console.log("lerNota", { ms: Date.now() - t0, entrada: r.usage?.input_tokens, saida: r.usage?.output_tokens, itens: x.itens?.length });
-    return { ...x, empresa: lista.includes(x.empresa) ? x.empresa : "", segundos: Math.round((Date.now() - t0) / 1000) };
+    // De quem é o CNPJ impresso na nota? A conta é feita aqui no servidor, que lê a área protegida (restrito/empresas):
+    // assim o CNPJ das empresas nunca vai para o celular do caixa. Só volta o NOME da empresa.
+    let donoCnpj = "";
+    const dig = String(x.cnpj || "").replace(/\D/g, "");
+    if (dig.length === 14) {
+      const doc = await admin.firestore().doc("restrito/empresas").get().catch((e) => { console.error("restrito", e?.message); return null; });
+      const emps = doc?.data()?.lista || {};
+      donoCnpj = Object.entries(emps).find(([, v]) => String(v?.cnpj || "").replace(/\D/g, "") === dig)?.[0] || "";
+    }
+    return { ...x, empresa: lista.includes(x.empresa) ? x.empresa : "", donoCnpj: lista.includes(donoCnpj) ? donoCnpj : "", segundos: Math.round((Date.now() - t0) / 1000) };
   },
 );
 

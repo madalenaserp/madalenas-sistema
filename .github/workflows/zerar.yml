@@ -1,26 +1,45 @@
-# Ação MANUAL para apagar dados de teste. Só roda quando alguém dispara na aba Actions (ou o Claude, a pedido da Daiane).
-name: Zerar dados de teste
+# Ação MANUAL para apagar o TESTE DE UM DIA. Só a Daiane (Daiane, 05/12/2026):
+# - só roda quando quem dispara é a dona do repositório;
+# - fica parada no "Environment" zerar até a Daiane aprovar no GitHub;
+# - pede o dia (AAAA-MM-DD) e a palavra APAGAR;
+# - antes de apagar, guarda cópia de tudo na "lixeira" (só a Daiane lê) e registra quem rodou em "zerar_registro".
+# Nunca mexe em logins, folha, cobranças, cadastros nem históricos.
+# IMPORTANTE: o Environment "zerar" (com a Daiane como aprovadora) precisa existir ANTES de este arquivo ir para a main.
+name: Zerar teste de um dia
 on:
   workflow_dispatch:
     inputs:
-      modo:
-        description: "dia_a_dia | hoje | tudo_menos_logins"
-        required: true
       dia:
-        description: "AAAA-MM-DD (só para o modo hoje)"
-        required: false
+        description: "Dia do teste (AAAA-MM-DD)"
+        required: true
+      confirmar:
+        description: "Escreva APAGAR para confirmar"
+        required: true
+permissions:
+  contents: read
 jobs:
   zerar:
+    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
+    environment: zerar
     steps:
+      - name: Conferir o pedido
+        env:
+          DIA: ${{ inputs.dia }}
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: |
+          [ "$CONFIRMAR" = "APAGAR" ] || { echo "Confirmação errada: nada foi apagado."; exit 1; }
+          echo "$DIA" | grep -Eq '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' || { echo "Dia inválido (use AAAA-MM-DD): nada foi apagado."; exit 1; }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
-      - name: Apagar
+      - name: Copiar para a lixeira e apagar
         env:
           CHAVE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          MODO: ${{ inputs.modo }}
           DIA: ${{ inputs.dia }}
+          CONFIRMAR: ${{ inputs.confirmar }}
+          QUEM: ${{ github.actor }}
+          EXECUCAO: ${{ github.run_id }}
         run: |
           printf '%s' "$CHAVE" > "$RUNNER_TEMP/chave.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/chave.json"

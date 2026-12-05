@@ -126,7 +126,8 @@ export async function lerComprovanteIA(dataUrl, empresas) {
     const r = await lerNoServidor(dataUrl, empresas);
     const itens = (r.itens || []).map((i) => ({ descricao: String(i.descricao || "").trim(), qtd: Number(i.qtd) || 0, preco: Number(i.preco) || 0, total: Number(i.total) || 0 })).filter((i) => i.descricao);
     return { itens, total: Number(r.total) || itens.reduce((t, i) => t + i.total, 0), numero: String(r.numero || "").replace(/\D/g, ""),
-      emissao: /^\d{4}-\d{2}-\d{2}$/.test(r.emissao) ? r.emissao : "", escrito: String(r.escrito || ""), empresa: empresas.includes(r.empresa) ? r.empresa : "", cnpj: String(r.cnpj || "").replace(/\D/g, "") };
+      emissao: /^\d{4}-\d{2}-\d{2}$/.test(r.emissao) ? r.emissao : "", escrito: String(r.escrito || ""), empresa: empresas.includes(r.empresa) ? r.empresa : "", cnpj: String(r.cnpj || "").replace(/\D/g, ""),
+      donoCnpj: empresas.includes(r.donoCnpj) ? r.donoCnpj : "" };
   } catch (e) { console.warn("leitura no servidor falhou, usando a antiga:", e?.message); }
   const r = await gerar([imagem(dataUrl), `Esta é a foto de um "Comprovante de VENDA" impresso (bobina 80mm) da padaria Madalena's, vendido a prazo para uma empresa.
 Leia TODOS os itens da tabela de produtos. Cada item tem uma linha com número, código e DESCRIÇÃO (ex.: "173 BOLO PISCINA ESPECIAL"; tire o código do começo) e embaixo "QTDE UN x VALOR UNITÁRIO ... VALOR TOTAL".

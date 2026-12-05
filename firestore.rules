@@ -366,6 +366,29 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Dados das empresas clientes (razão social, CNPJ, endereço, telefone): só a Daiane lê e grava (Daiane, 05/12/2026:
+    // "dados das empresas ficam só comigo"). Cada versão vai para o histórico; ninguém apaga.
+    match /restrito/{id} {
+      allow read: if papel(["dona"]);
+      allow create, update: if papel(["dona"]) && request.resource.data.alteradoPorUid == request.auth.uid;
+      allow delete: if false;
+    }
+    match /restrito_historico/{id} {
+      allow read: if papel(["dona"]);
+      allow create: if papel(["dona"]) && request.resource.data.alteradoPorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // "Zerar dados de teste": cópia de tudo o que saiu (lixeira) e registro de quem rodou. Só o servidor grava; só a Daiane lê.
+    match /lixeira/{id} {
+      allow read: if papel(["dona"]);
+      allow write: if false;
+    }
+    match /zerar_registro/{id} {
+      allow read: if papel(["dona"]);
+      allow write: if false;
+    }
+
     // Qualquer outra coisa: bloqueada.
     match /{caminho=**} { allow read, write: if false; }
   }
