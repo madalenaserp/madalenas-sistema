@@ -31,7 +31,7 @@
 <script type="module" src="js/marca.js"></script>
 <script type="module">
 import { exigirUsuario, dataBR } from "./js/sessao.js";
-import { pode, EQUIPE_DO_TURNO } from "./js/equipe.js";
+import { pode, EQUIPE_DO_TURNO, equipeIncompleta } from "./js/equipe.js";
 import { ler, salvarComHistorico } from "./js/db.js";
 
 const eu = await exigirUsuario();
@@ -74,6 +74,7 @@ try {
 } catch { document.getElementById("msg").textContent = "Não consegui ler o link de preenchimento."; }
 if (atual.alteradoEm) document.getElementById("quando").textContent = `Última alteração: ${dataBR(atual.alteradoEm.slice(0, 10))} por ${atual.alteradoPor}.`;
 document.getElementById("salvar").onclick = async (e) => {
+  if (equipeIncompleta) return alert("Sem internet: a lista da equipe não carregou do servidor. Para não apagar o salário de ninguém, salvar fica bloqueado. Tente de novo quando a internet voltar.");
   const valores = {}, salarios = {};
   for (const i of tab.querySelectorAll("[data-sal]")) {
     const v = num(i.value);

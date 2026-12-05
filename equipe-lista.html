@@ -52,6 +52,11 @@ if (falhou) {
   document.getElementById("quando").textContent = "Sem internet: não consegui carregar a lista do servidor. Para não perder ninguém, salvar fica bloqueado até a internet voltar.";
   document.getElementById("salvar").disabled = true;
 }
+// A lista nunca foi salva no servidor (antes ela vivia no código): avisa e não deixa salvar uma equipe incompleta.
+else if (!atual?.lista?.length) {
+  document.getElementById("quando").textContent = "A lista da equipe ainda não está salva no servidor. Peça para o Claude restaurar a lista antes de salvar, para não perder ninguém.";
+  document.getElementById("salvar").disabled = true;
+}
 
 function desenhar() {
   const el = document.getElementById("lista");

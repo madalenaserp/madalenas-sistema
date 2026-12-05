@@ -16,10 +16,13 @@ const PADRAO = [
 // e a última lista boa (localStorage) para quando a internet cair.
 const CHAVE_EQ = "madalenas.equipe";
 const CHAVE_ULTIMA = "madalenas.equipe.ultima";
+// equipeIncompleta = a lista NÃO veio do servidor agora (sem internet ou antes do login): telas que gravam a lista
+// inteira (escala, salários/diárias, quem é da equipe) não deixam salvar, para não tirar ninguém sem querer.
+export let equipeIncompleta = false;
 async function carregarEquipe() {
   const montar = (lista) => [...PADRAO, ...lista.filter((p) => p.nome && p.setor !== "Gestão")];
   const ultima = () => { try { const l = JSON.parse(localStorage.getItem(CHAVE_ULTIMA) || "null"); return Array.isArray(l) && l.length ? montar(l) : PADRAO; } catch { return PADRAO; } };
-  try { const c = JSON.parse(sessionStorage.getItem(CHAVE_EQ) || "null"); if (c && Date.now() - c.em < 10 * 60 * 1000) return c.lista ? montar(c.lista) : ultima(); } catch {}
+  try { const c = JSON.parse(sessionStorage.getItem(CHAVE_EQ) || "null"); if (c && Date.now() - c.em < 10 * 60 * 1000 && c.lista) return montar(c.lista); } catch {}
   try {
     const d = await ler("config", "equipe");
     try { sessionStorage.setItem(CHAVE_EQ, JSON.stringify({ em: Date.now(), lista: d?.lista?.length ? d.lista : null })); } catch {}
@@ -28,6 +31,7 @@ async function carregarEquipe() {
       return montar(d.lista);
     }
   } catch { /* antes do login ou sem internet: usa a última lista guardada neste aparelho */ }
+  equipeIncompleta = true;
   return ultima();
 }
 export const esquecerEquipeGuardada = () => { try { sessionStorage.removeItem(CHAVE_EQ); } catch {} };

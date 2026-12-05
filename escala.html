@@ -54,7 +54,7 @@
 <script type="module" src="js/marca.js"></script>
 <script type="module">
 import { exigirUsuario, hoje, dataBR } from "./js/sessao.js";
-import { EQUIPE_DO_TURNO, pode } from "./js/equipe.js";
+import { EQUIPE_DO_TURNO, pode, equipeIncompleta } from "./js/equipe.js";
 import { salvarComHistorico, ler } from "./js/db.js";
 import { segundaDe, somarDias, indiceDoDia } from "./js/escala.js";
 
@@ -130,6 +130,7 @@ document.getElementById("copiar").onclick = async () => {
 };
 
 document.getElementById("salvar").onclick = async (e) => {
+  if (equipeIncompleta) return alert("Sem internet: a lista da equipe não carregou do servidor. Para não apagar a escala de ninguém, salvar fica bloqueado. Tente de novo quando a internet voltar.");
   e.target.disabled = true;
   try {
     const dados = { semana, pessoas, alteradoPor: eu.nome, alteradoPorUid: eu.uid, alteradoEm: new Date().toISOString() };
