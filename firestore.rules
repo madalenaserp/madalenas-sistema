@@ -7,11 +7,12 @@ service cloud.firestore {
     function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
     function ativo() { return logado() && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) && perfil().ativo != false; }
     function papel(lista) { return ativo() && perfil().papel in lista; }
-    // O gestor (Fábio) só lê: nenhuma regra de gravação aceita o papel "gestor".
+    // O gestor (Fábio) só lê, com uma exceção pedida pela Daiane: registrar COMPRAS no estoque (ver ehGestor() e /estoque).
     function edita() { return ativo() && perfil().papel != "gestor"; }
     // Acesso ao estoque por pessoa. O campo "acessoEstoque" fica no perfil (usuarios/{uid}) e só a Daiane muda (RH → Equipe e acessos).
     // Sem o campo = como sempre foi (acesso completo). "contagem" = só conta (não lê preços, notas, saldo nem custos).
     // "nenhum" = sem acesso nenhum ao estoque. Nomes de pessoas não ficam nas regras: o repositório é público.
+    function ehGestor() { return ativo() && perfil().papel == "gestor"; }
     function acessoEstoque() { return perfil().get("acessoEstoque", "total"); }
     function estoqueTotal() { return ativo() && acessoEstoque() == "total"; }
     function estoqueContagem() { return ativo() && acessoEstoque() == "contagem"; }
@@ -235,10 +236,17 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Estoque: toda a equipe ativa (menos o gestor) registra movimentos; cancelar só dona e líderes; lista de insumos só a dona.
+    // Estoque: toda a equipe ativa (menos o gestor, que só registra compras) registra movimentos; cancelar só dona e líderes; lista de insumos só a dona.
     // Quem só conta ("contagem") grava apenas contagens e não lê nada do estoque (nem preços): a contagem é às cegas.
     match /estoque/{id} {
       allow read: if estoqueTotal();
+      // Exceção pedida pela Daiane (05/12/2026): o gestor registra COMPRAS (entrada com preço), nada mais do estoque.
+      allow create: if estoqueTotal() && ehGestor() && request.resource.data.registradoPorUid == request.auth.uid
+        && request.resource.data.tipo == "mov" && request.resource.data.acao == "entrada"
+        && request.resource.data.insumoId is string && request.resource.data.insumoId.size() > 0
+        && request.resource.data.local in ["Panificadora", "Confeitaria"]
+        && request.resource.data.qtd is number && request.resource.data.qtd > 0 && request.resource.data.qtd <= 100000
+        && request.resource.data.preco is number && request.resource.data.preco > 0 && request.resource.data.preco <= 100000;
       allow create: if edita() && request.resource.data.registradoPorUid == request.auth.uid && (
            (estoqueTotal() && request.resource.data.tipo == "mov" && request.resource.data.acao in ["entrada", "uso", "transferencia", "perda", "contagem"]
             && request.resource.data.qtd is number && request.resource.data.qtd >= 0)
@@ -251,7 +259,7 @@ service cloud.firestore {
     }
     match /estoque_fotos/{id} {
       allow read: if estoqueTotal();
-      allow create: if edita() && estoqueTotal() && request.resource.data.registradoPorUid == request.auth.uid
+      allow create: if (edita() || ehGestor()) && estoqueTotal() && request.resource.data.registradoPorUid == request.auth.uid
         && request.resource.data.foto is string && request.resource.data.foto.size() < 1000000;
       allow update, delete: if false;
     }

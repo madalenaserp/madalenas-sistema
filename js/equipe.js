@@ -1,5 +1,5 @@
 // Equipe e funções.
-// papel: "dona" (tudo), "gestor" (só vê: painel e telas, sem lançar nada), "lider" (marca presença), "equipe".
+// papel: "dona" (tudo), "gestor" (só vê: painel e telas; a única gravação é registrar compras no estoque), "lider" (marca presença), "equipe".
 // No sistema ligado ao Firebase, o papel que vale é o da coleção "usuarios" (as regras do servidor
 // leem de lá). Esta lista serve para a tela de presença e para o modo teste.
 // Desde 10/11/2026 a Daiane troca as pessoas em RH → Quem é da equipe (fica no servidor, em config/equipe);
@@ -52,7 +52,7 @@ export const pode = {
   marcarPresenca: (u) => ["dona", "lider"].includes(u?.papel),
   verPainel: (u) => ["dona", "gestor"].includes(u?.papel),
   gerirEquipe: (u) => u?.papel === "dona",
-  // O gestor (Fábio) só vê: não lança nem altera nada.
+  // O gestor (Fábio) só vê: não lança nem altera nada (exceção: compras no estoque, tratada em estoque.html e nas regras).
   somenteLeitura: (u) => u?.papel === "gestor",
   darOrdens: (u) => u?.papel === "dona",
   registrarNoLivro: (u) => ["dona", "lider"].includes(u?.papel),
