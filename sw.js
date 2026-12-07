@@ -2,7 +2,7 @@
 // (os dados vêm do Firebase, que já funciona sem este arquivo).
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener("fetch", () => {});
+// Sem "fetch": um tratador vazio só atrasava cada tela (o navegador acordava o service worker à toa).
 
 // v2 (05/12): notificação também no formato do iPhone.
 // Aviso no celular (ex.: nota de empresa sem foto às 14h e às 18h), enviado pelo servidor.

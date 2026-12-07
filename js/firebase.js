@@ -9,9 +9,8 @@ export const modoTeste = !firebaseConfig;
 export function firebase() {
   if (modoTeste) return Promise.resolve(null);
   pronto ??= (async () => {
-    const { initializeApp } = await import(`${SDK}/firebase-app.js`);
-    const fs = await import(`${SDK}/firebase-firestore.js`);
-    const auth = await import(`${SDK}/firebase-auth.js`);
+    // As três partes baixam ao mesmo tempo (uma depois da outra deixava a tela lenta para abrir).
+    const [{ initializeApp }, fs, auth] = await Promise.all([import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-firestore.js`), import(`${SDK}/firebase-auth.js`)]);
     const app = initializeApp(firebaseConfig);
     // Detecta sozinho quando a rede do celular precisa de long polling (mais rápido que forçar sempre).
     let db;

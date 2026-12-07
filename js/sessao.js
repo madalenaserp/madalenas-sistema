@@ -41,6 +41,15 @@ export async function usuarioAtual() {
   const chavePerfil = `madalenas.perfil.${user.uid}`;
   let guardado = null;
   try { guardado = JSON.parse(localStorage.getItem(chavePerfil) || "null"); } catch {}
+  // Já entrou antes neste aparelho: abre a tela na hora com o perfil guardado e confere o perfil no servidor por trás
+  // (as permissões de verdade continuam no servidor). Se a pessoa foi desativada, volta para a entrada.
+  if (guardado && guardado.ativo !== false && !guardado.trocarSenha) {
+    f.fs.getDoc(ref).then((p) => {
+      if (!p.exists() || p.data().ativo === false) { try { localStorage.removeItem(chavePerfil); } catch {} location.href = "index.html"; return; }
+      try { localStorage.setItem(chavePerfil, JSON.stringify(p.data())); } catch {}
+    }).catch(() => {});
+    return { uid: user.uid, ...guardado };
+  }
   let perfil;
   try {
     perfil = await Promise.race([f.fs.getDoc(ref), new Promise((_, n) => setTimeout(() => n(new Error("lento")), guardado ? 6000 : 15000))]);
