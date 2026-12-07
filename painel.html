@@ -101,6 +101,13 @@ async function mostrar() {
   for (const r of perdas) { const k = chaveProduto(r.produto, r.unidade); nomeDe[k] = `${r.produto} (${r.unidade})`; perdidoPor[k] = (perdidoPor[k] || 0) + (Number(r.quantidade) || 0); }
   const muitaPerda = Object.entries(perdidoPor).filter(([k, v]) => feitoPor[k] && v / feitoPor[k] >= 0.1)
     .map(([k, v]) => { return `${nomeDe[k]}: ${Math.round((v / feitoPor[k]) * 100)}% perdido <span class="suave">(${v} de ${feitoPor[k]})</span>`; });
+  // Quadro curto: feito x perdido por produto, pior primeiro (o completo fica em Produção do dia).
+  const chavesProd = [...new Set([...Object.keys(feitoPor), ...Object.keys(perdidoPor)])];
+  for (const r of prod) nomeDe[chaveProduto(r.produto, r.unidade)] ??= `${r.produto} (${r.unidade})`;
+  const pctDe = (k) => feitoPor[k] ? ((perdidoPor[k] || 0) / feitoPor[k]) * 100 : null;
+  const quadroProd = chavesProd.length ? `<table class="mes" style="width:100%"><tr><th style="text-align:left">Produto</th><th>Feito</th><th>Perdeu</th><th>%</th></tr>${chavesProd
+    .sort((x, y) => (pctDe(y) ?? 999) - (pctDe(x) ?? 999) || (perdidoPor[y] || 0) - (perdidoPor[x] || 0))
+    .map((k) => { const p = pctDe(k); return `<tr><td>${nomeDe[k]}</td><td style="text-align:right">${String(feitoPor[k] || 0).replace(".", ",")}</td><td style="text-align:right">${perdidoPor[k] ? String(perdidoPor[k]).replace(".", ",") : "·"}</td><td style="text-align:right${p == null || p >= 10 ? ";color:var(--alerta);font-weight:700" : ""}">${p == null ? "—" : Math.round(p) + "%"}</td></tr>`; }).join("")}</table>` : "";
   const segCoz = segundaDe(campoDia.value);
   const coz = (await listarEntre("cozinha", "data", segCoz, somarDias(segCoz, 6))).filter((r) => r.data <= campoDia.value);
   const cozFeita = (t, onde) => { const m = coz.filter((r) => r.tarefa === t.id && r.onde === onde && (t.freq === "semanal" || r.data === campoDia.value));
@@ -214,7 +221,7 @@ async function mostrar() {
     (encDia.length ? `<div class="cartao"><h2>Quem viu as encomendas de hoje</h2><p class="suave">${viram.length ? viram.join(" · ") : "Ninguém marcou que viu ainda."}</p></div>` : "") +
     bloco("Encomendas do dia seguinte", encAmanha, "pendente") +
     bloco("Produtos com 10% ou mais de perda", muitaPerda, "alerta") +
-    `<div class="cartao"><h2>Produção do dia</h2><p class="suave">${prod.length} registro(s) de produção${prod.length ? "" : " (ninguém registrou ainda)"}. <a href="producao-dia.html">Ver feito x perdido</a></p></div>` +
+    `<div class="cartao"><h2>Produção do dia</h2>${quadroProd || `<p class="suave">Ninguém registrou produção ainda.</p>`}<p class="suave" style="margin:6px 0 0">${prod.length} registro(s) de produção. <a href="producao-dia.html?dia=${campoDia.value}">Abrir o quadro completo</a></p></div>` +
     bloco("Limpeza da cozinha não feita", cozAbertas, "pendente") +
     `<div class="cartao"><h2>Limpeza da cozinha</h2><p class="suave">${cozQuem.length ? `Hoje fizeram: ${cozQuem.join(", ")}` : "Ninguém registrou limpeza hoje"}. <a href="cozinha.html">Ver fotos</a></p></div>` +
     bloco("Fichas técnicas esperando sua aprovação", fichasEsperando, "pendente") +

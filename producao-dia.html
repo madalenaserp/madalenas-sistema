@@ -49,13 +49,16 @@
       <div class="campo" style="margin:0">Dia <input type="date" id="dia"></div>
       <p class="suave" id="resumo" style="margin:8px 0 0"></p>
     </div>
-    <button class="botao principal" id="novo">+ Registrar produção</button>
     <div class="cartao" id="comparar" hidden></div>
+    <button class="botao principal" id="novo">+ Registrar produção</button>
     <div id="lista" style="display:flex;flex-direction:column;gap:8px"></div>
   </section>
   <section id="aba-mes" hidden>
     <div class="cartao">
       <div class="campo" style="margin:0">Mês <input type="month" id="mes"></div>
+      <h2 style="margin:12px 0 4px">Dia a dia</h2><p class="suave" style="margin:0 0 6px;font-size:13px">Toque no dia para ver o quadro completo.</p>
+      <div id="diaadia"></div>
+      <h2 style="margin:16px 0 4px">Total do mês</h2>
       <div id="tabela" style="margin-top:8px"></div>
     </div>
   </section>
@@ -67,7 +70,9 @@
 <script type="module">
 import { exigirUsuario, hoje, dataBR } from "./js/sessao.js";
 import { pode, EQUIPE } from "./js/equipe.js";
-import { acrescentar, listar } from "./js/db.js";
+import { acrescentar, listar, listarEntre, ler } from "./js/db.js";
+import { ultimasCompras, custoDaFicha } from "./js/custos.js";
+import { carregarListaInsumos } from "./js/insumos.js";
 import { PRODUTOS_PRODUCAO as PRODUTOS, UNIDADES, chaveProduto } from "./js/produtos.js";
 
 const eu = await exigirUsuario();
@@ -83,7 +88,7 @@ const agora = () => new Date().toTimeString().slice(0, 5);
 const numero = (t) => Number(String(t).replace(",", "."));
 const n = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
 const campoDia = document.getElementById("dia");
-campoDia.value = hoje();
+campoDia.value = /^\d{4}-\d{2}-\d{2}$/.test(new URLSearchParams(location.search).get("dia") || "") ? new URLSearchParams(location.search).get("dia") : hoje();
 document.getElementById("produtos").innerHTML = PRODUTOS.map((p) => `<option value="${p}">`).join("");
 
 // Cancelamento é um registro novo; nada se apaga.
@@ -103,14 +108,44 @@ function comparar(lotes, perdas) {
   const linha = (r) => (t[chaveProduto(r.produto, r.unidade)] ||= { produto: r.produto, unidade: r.unidade, feito: 0, perdido: 0, lixo: 0 });
   for (const r of lotes) linha(r).feito += Number(r.quantidade) || 0;
   for (const r of perdas) { const l = linha(r); l.perdido += Number(r.quantidade) || 0; if (r.destino === "lixo") l.lixo += Number(r.quantidade) || 0; }
-  return Object.values(t).map((l) => ({ ...l, pct: l.feito ? (l.perdido / l.feito) * 100 : null }));
+  return Object.values(t).map((l) => ({ ...l, sobra: l.perdido - l.lixo, pct: l.feito ? (l.perdido / l.feito) * 100 : null }));
 }
-function tabela(linhas) {
-  return `<table class="mes"><tr><th>Produto</th><th class="n">Feito</th><th class="n">Perdido</th><th class="n">%</th></tr>
-    ${linhas.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.feito - a.feito).map((l) => `<tr><td><b>${esc(l.produto)}</b> <span class="suave">(${esc(l.unidade)})</span></td>
-      <td class="n">${n(l.feito)}</td><td class="n">${n(l.perdido)}${l.lixo ? ` <span class="suave">(${n(l.lixo)} lixo)</span>` : ""}</td>
-      <td class="n ${l.pct >= 10 ? "ruim" : ""}">${l.pct == null ? "—" : `${Math.round(l.pct)}%`}</td></tr>`).join("")}</table>
-    <p class="suave" style="margin:6px 0 0;font-size:13px">"—" quer dizer que teve perda mas ninguém registrou a produção desse produto. Em vermelho: perda de 10% ou mais.</p>`;
+// Custo de cada unidade pela ficha técnica (só para quem vê o painel; precisa das notas de compra). produto → R$.
+let custos = null;
+async function custoPorProduto() {
+  if (!veMes) return null;
+  if (custos) return custos;
+  try {
+    const [insumos, regs, fichas, conf] = await Promise.all([carregarListaInsumos(), listarEntre("estoque", "data", "2000-01-01", "9999-12-31"),
+      listarEntre("fichas", "data", "2000-01-01", "9999-12-31"), ler("config", "custos").catch(() => null)]);
+    const canc = new Set(regs.filter((r) => r.tipo === "cancelamento").map((r) => r.refId));
+    const compras = ultimasCompras(regs.filter((r) => r.tipo === "mov" && !canc.has(r.id)));
+    const ult = {};
+    for (const f of fichas.filter((f) => f.tipo === "ficha").sort((a, b) => (a.criadoEm || "").localeCompare(b.criadoEm || ""))) ult[f.produto] = f;
+    custos = {};
+    for (const [p, f] of Object.entries(ult)) { const c = custoDaFicha(f, insumos, compras, { ligacoes: {}, conteudos: {}, ...conf }); if (!c.faltam.length && c.porUnidade) custos[chaveProduto(p, "unidade")] = c.porUnidade; }
+  } catch (e) { console.error(e); custos = {}; }
+  return custos;
+}
+const reais = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Quadro: feito, lixo, sobra (promoção, equipe, doação) e % que não foi vendido. antes = { chave: % da semana passada }.
+function tabela(linhas, antes = null, rs = null) {
+  const perdaRs = rs ? linhas.reduce((t, l) => { const c = rs[chaveProduto(l.produto, l.unidade)]; return c ? { v: t.v + c * l.perdido, sem: t.sem } : { v: t.v, sem: t.sem + (l.perdido ? 1 : 0) }; }, { v: 0, sem: 0 }) : null;
+  const tot = linhas.reduce((t, l) => ({ feito: t.feito + l.feito, lixo: t.lixo + l.lixo, sobra: t.sobra + l.sobra }), { feito: 0, lixo: 0, sobra: 0 });
+  return `<table class="mes"><tr><th>Produto</th><th class="n">Feito</th><th class="n">Lixo</th><th class="n">Sobrou</th><th class="n">%</th></tr>
+    ${linhas.sort((a, b) => (b.pct ?? 999) - (a.pct ?? 999) || b.perdido - a.perdido || b.feito - a.feito).map((l) => { const k = chaveProduto(l.produto, l.unidade), ant = antes?.[k];
+      return `<tr data-prod="${esc(k)}" style="cursor:pointer"><td><b>${esc(l.produto)}</b> <span class="suave">(${esc(l.unidade)})</span>${antes ? `<br><span class="suave" style="font-size:12px">semana passada: ${ant == null ? "—" : `${Math.round(ant)}%`}</span>` : ""}</td>
+      <td class="n">${n(l.feito)}</td><td class="n ${l.lixo ? "ruim" : ""}">${l.lixo ? n(l.lixo) : "·"}</td><td class="n">${l.sobra ? n(l.sobra) : "·"}</td>
+      <td class="n ${l.pct >= 10 || l.pct == null ? "ruim" : ""}">${l.pct == null ? "—" : `${Math.round(l.pct)}%`}</td></tr>`; }).join("")}
+    <tr><td><b>Total</b></td><td class="n"><b>${n(tot.feito)}</b></td><td class="n"><b>${n(tot.lixo)}</b></td><td class="n"><b>${n(tot.sobra)}</b></td><td></td></tr></table>
+    ${perdaRs && (perdaRs.v || perdaRs.sem) ? `<p style="margin:8px 0 0"><b>Custo do que foi perdido: ${perdaRs.v ? reais(perdaRs.v) : "—"}</b>${perdaRs.sem ? ` <span class="suave">(${perdaRs.sem} produto(s) ainda sem custo na ficha técnica)</span>` : ""}</p>` : ""}
+    <p class="suave" style="margin:6px 0 0;font-size:13px">Lixo = jogado fora. Sobrou = promoção, equipe ou doação. % = (lixo + sobra) ÷ feito. Em vermelho: 10% ou mais, ou perda sem produção registrada ("—"). O total mistura unidades (só para ter uma ideia).</p>`;
+}
+const semanaAntes = (d) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - 7); return x.toISOString().slice(0, 10); };
+async function pctsDoDia(d) {
+  const l = validos(await listar("producao", "data", d), "producao").filter((r) => !r.cancelamento);
+  const p = validos(await listar("perdas", "data", d), "perda").filter((r) => !r.cancelamento);
+  return Object.fromEntries(comparar(l, p).filter((x) => x.pct != null).map((x) => [chaveProduto(x.produto, x.unidade), x.pct]));
 }
 
 async function mostrar() {
@@ -122,7 +157,19 @@ async function mostrar() {
   document.getElementById("novo").hidden = !lanca || d !== hoje();
   const comp = document.getElementById("comparar");
   comp.hidden = !ok.length && !perdas.length;
-  comp.innerHTML = `<h2 style="margin:0 0 6px">Feito x perdido</h2>${tabela(comparar(ok, perdas))}`;
+  const [antes, rs] = await Promise.all([pctsDoDia(semanaAntes(d)).catch(() => null), custoPorProduto()]);
+  comp.innerHTML = `<h2 style="margin:0 0 6px">Quadro do dia</h2><p class="suave" style="margin:0 0 6px;font-size:13px">Toque num produto para ver quem lançou.</p>${tabela(comparar(ok, perdas), antes, rs)}`;
+  // Toque no produto: os lançamentos dele (produção e perdas) logo abaixo da linha.
+  comp.querySelectorAll("[data-prod]").forEach((tr) => (tr.onclick = () => {
+    const ja = tr.nextElementSibling?.classList.contains("det"); comp.querySelectorAll("tr.det").forEach((x) => x.remove()); if (ja) return;
+    const k = tr.dataset.prod, eh = (r) => chaveProduto(r.produto, r.unidade) === k;
+    const DEST = { lixo: "lixo", promocao: "promoção", equipe: "equipe", doacao: "doação" };
+    const itens = [...ok.filter(eh).map((r) => `🥖 ${esc(r.hora)} · fez ${esc(n(r.quantidade))} · ${esc(r.quem.join(", "))} (lançou ${esc(r.registradoPor)})`),
+      ...perdas.filter(eh).map((r) => `🗑 ${esc(r.hora)} · ${esc(n(r.quantidade))} para ${esc(DEST[r.destino] || r.destino || "?")}${r.motivo ? ` · ${esc(r.motivo)}` : ""} (lançou ${esc(r.registradoPor)})${r.fotoId ? " · 📷 foto em Perdas" : ""}`)];
+    const det = document.createElement("tr"); det.className = "det";
+    det.innerHTML = `<td colspan="5" style="font-size:13px;background:var(--fundo)">${itens.join("<br>") || "—"}${perdas.some(eh) ? `<br><a href="perdas.html">Abrir Perdas e sobras</a>` : ""}</td>`;
+    tr.after(det);
+  }));
   const lista = document.getElementById("lista");
   lista.innerHTML = lotes.length ? "" : `<p class="suave">Nenhuma produção registrada neste dia.</p>`;
   for (const r of lotes) {
@@ -229,7 +276,17 @@ campoMes.value = hoje().slice(0, 7);
 async function mostrarMes() {
   const lotes = validos(await listar("producao", "mes", campoMes.value), "producao").filter((r) => !r.cancelamento);
   const perdas = validos(await listar("perdas", "mes", campoMes.value), "perda").filter((r) => !r.cancelamento);
-  document.getElementById("tabela").innerHTML = lotes.length || perdas.length ? tabela(comparar(lotes, perdas)) : `<p class="suave">Nada registrado neste mês.</p>`;
+  document.getElementById("tabela").innerHTML = lotes.length || perdas.length ? tabela(comparar(lotes, perdas), null, await custoPorProduto()) : `<p class="suave">Nada registrado neste mês.</p>`;
+  // Dia a dia: o que foi perdido em cada dia (Daiane, 07/12/2026: "não consigo saber que dia foi desperdiçado o quê").
+  const dias = [...new Set([...lotes, ...perdas].map((r) => r.data))].sort().reverse();
+  const SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  document.getElementById("diaadia").innerHTML = dias.length ? `<table class="mes"><tr><th>Dia</th><th>O que foi perdido</th><th class="n">Produção</th></tr>${dias.map((d) => {
+    const c = comparar(lotes.filter((r) => r.data === d), perdas.filter((r) => r.data === d)).filter((l) => l.perdido > 0).sort((a, b) => b.perdido - a.perdido);
+    const registrou = lotes.some((r) => r.data === d);
+    return `<tr data-dia="${d}" style="cursor:pointer"><td><b>${dataBR(d).slice(0, 5)}</b> <span class="suave">${SEM[new Date(d + "T12:00:00").getDay()]}</span></td>
+      <td>${c.length ? c.map((l) => `<span${l.lixo ? ' class="ruim"' : ""}>${esc(n(l.perdido))} ${esc(l.produto)}${l.pct != null ? ` (${Math.round(l.pct)}%)` : ""}</span>`).join(" · ") : '<span class="suave">sem perda</span>'}</td>
+      <td class="n">${registrou ? "✓" : '<span class="ruim">não lançada</span>'}</td></tr>`; }).join("")}</table>` : `<p class="suave">Nada registrado neste mês.</p>`;
+  document.querySelectorAll("#diaadia [data-dia]").forEach((tr) => (tr.onclick = () => { campoDia.value = tr.dataset.dia; document.querySelector('#abas [data-aba="dia"]').click(); mostrar(); scrollTo(0, 0); }));
 }
 campoMes.onchange = mostrarMes;
 if (veMes) {
