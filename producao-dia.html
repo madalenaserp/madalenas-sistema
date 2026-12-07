@@ -89,6 +89,14 @@ const numero = (t) => Number(String(t).replace(",", "."));
 const n = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
 const campoDia = document.getElementById("dia");
 campoDia.value = /^\d{4}-\d{2}-\d{2}$/.test(new URLSearchParams(location.search).get("dia") || "") ? new URLSearchParams(location.search).get("dia") : hoje();
+campoDia.max = hoje();
+// Lançar com data atrasada (Daiane, 07/12/2026: "não lançaram de ontem"): até 7 dias para trás; a Daiane, qualquer dia.
+// O registro guarda o dia de verdade e "lancadoDepois" com a data em que foi lançado.
+const diasAtras = (d) => Math.round((new Date(hoje() + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5);
+const podeNoDia = (d) => d <= hoje() && (eu.papel === "dona" || diasAtras(d) <= 7);
+const atrasado = (d) => (d !== hoje() ? { lancadoDepois: hoje() } : {});
+const depois = (r) => r.lancadoDepois ? ` <span class="selo pendente">lançado depois, em ${dataBR(r.lancadoDepois).slice(0, 5)}</span>` : "";
+
 document.getElementById("produtos").innerHTML = PRODUTOS.map((p) => `<option value="${p}">`).join("");
 
 // Cancelamento é um registro novo; nada se apaga.
@@ -154,7 +162,8 @@ async function mostrar() {
   const ok = lotes.filter((r) => !r.cancelamento);
   const perdas = validos(await listar("perdas", "data", d), "perda").filter((r) => !r.cancelamento);
   document.getElementById("resumo").textContent = `${dataBR(d)} · ${ok.length} registro(s) de produção · ${perdas.length} de perda`;
-  document.getElementById("novo").hidden = !lanca || d !== hoje();
+  document.getElementById("novo").hidden = !lanca || !podeNoDia(d);
+  document.getElementById("novo").textContent = d === hoje() ? "+ Registrar produção" : `+ Registrar produção de ${dataBR(d).slice(0, 5)}`;
   const comp = document.getElementById("comparar");
   comp.hidden = !ok.length && !perdas.length;
   const [antes, rs] = await Promise.all([pctsDoDia(semanaAntes(d)).catch(() => null), custoPorProduto()]);
@@ -178,7 +187,7 @@ async function mostrar() {
     div.innerHTML = `<span class="prod">${esc(r.produto)} · ${esc(n(r.quantidade))} ${esc(r.unidade)}</span>
       <span>${esc(r.onde)} · feito por ${esc(r.quem.join(", "))}</span>
       ${r.obs ? `<span class="suave">${esc(r.obs)}</span>` : ""}
-      <span class="suave">Registrado por ${esc(r.registradoPor)} às ${esc(r.hora)}</span>
+      <span class="suave">Registrado por ${esc(r.registradoPor)} às ${esc(r.hora)}${depois(r)}</span>
       ${r.correcoes?.length ? `<span class="suave">✏️ Corrigido: ${[r.quantidadeOriginal, ...r.correcoes.map((c) => c.quantidade)].map((q) => esc(n(q))).join(" → ")} (última correção por ${esc(r.correcoes.at(-1).registradoPor)} às ${esc(r.correcoes.at(-1).hora)})</span>` : ""}
       ${r.cancelamento ? `<span class="suave">Cancelado por ${esc(r.cancelamento.registradoPor)}: ${esc(r.cancelamento.motivo)}</span>` : ""}`;
     // Corrigir: quem registrou (no mesmo dia) ou a Daiane.
@@ -222,7 +231,7 @@ function abrir() {
   const linha = (k, nome) => `<div class="linha-prod" style="display:grid;grid-template-columns:1fr 84px 92px;gap:6px;align-items:center;border-top:1px solid var(--linha);padding:6px 0">
       ${nome == null ? `<input type="text" data-nome="${k}" list="produtos" placeholder="Nome do produto" autocomplete="off" style="font-size:16px;padding:8px;border:1px solid var(--linha);border-radius:10px">` : `<span style="font-size:15px" data-nome="${k}" data-fixo="${esc(nome)}">${esc(nome)}</span>`}
       <input data-qtd="${k}" inputmode="decimal" placeholder="0" style="font-size:17px;padding:8px;text-align:right;border:1px solid var(--linha);border-radius:10px;width:100%;box-sizing:border-box">${unSel(k)}</div>`;
-  folha.innerHTML = `<h2>Registrar produção</h2>
+  folha.innerHTML = `<h2>Registrar produção${campoDia.value !== hoje() ? ` de ${dataBR(campoDia.value)}` : ""}</h2>
     <label class="rot">Onde</label>${botoes("f-onde", ONDE)}
     <label class="rot">Quem fez (pode marcar mais de um)</label>${botoes("f-quem", PESSOAS, "tres")}
     <label class="rot">Coloque a quantidade só do que fez hoje</label>
@@ -256,11 +265,12 @@ function abrir() {
     if (!sel.quem.length) return (erro.textContent = "Marque quem fez.");
     e.target.disabled = true;
     try {
-      const d = hoje(), obs = folha.querySelector("#f-obs").value.trim();
+      const d = campoDia.value, obs = folha.querySelector("#f-obs").value.trim();
+      if (!podeNoDia(d)) throw new Error("dia");
       for (const [k, x] of itens.entries()) {
         e.target.textContent = `Salvando ${k + 1} de ${itens.length}…`;
         await acrescentar("producao", { tipo: "producao", produto: x.produto, quantidade: x.quantidade, unidade: x.unidade, onde: sel.onde, quem: sel.quem,
-          obs, data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() });
+          obs, ...atrasado(d), data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() });
       }
       fundo.hidden = true; campoDia.value = d; mostrar();
     } catch { erro.textContent = "Não consegui salvar tudo. Verifique a internet: o que já foi salvo aparece na lista."; e.target.disabled = false; e.target.textContent = "Salvar"; mostrar(); }

@@ -91,6 +91,14 @@ const agora = () => new Date().toTimeString().slice(0, 5);
 const numero = (t) => Number(String(t).replace(",", "."));
 const campoDia = document.getElementById("dia");
 campoDia.value = hoje();
+campoDia.max = hoje();
+// Lançar com data atrasada (Daiane, 07/12/2026: "não lançaram de ontem"): até 7 dias para trás; a Daiane, qualquer dia.
+// O registro guarda o dia de verdade e "lancadoDepois" com a data em que foi lançado.
+const diasAtras = (d) => Math.round((new Date(hoje() + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5);
+const podeNoDia = (d) => d <= hoje() && (eu.papel === "dona" || diasAtras(d) <= 7);
+const atrasado = (d) => (d !== hoje() ? { lancadoDepois: hoje() } : {});
+const depois = (r) => r.lancadoDepois ? ` <span class="selo pendente">lançado depois, em ${dataBR(r.lancadoDepois).slice(0, 5)}</span>` : "";
+
 document.getElementById("produtos").innerHTML = PRODUTOS.map((p) => `<option value="${p}">`).join("");
 
 // Foto: reduzida no aparelho (~60 KB) e guardada à parte, em perdas_fotos.
@@ -130,7 +138,8 @@ async function mostrar() {
   const validos = itens.filter((r) => !r.cancelamento);
   const lixo = validos.filter((r) => r.destino === "lixo").length;
   document.getElementById("resumo").innerHTML = `${dataBR(d)} · ${validos.length} registro(s)` + (lixo ? ` · <span class="selo alerta">${lixo} para o lixo</span>` : "");
-  document.getElementById("novo").hidden = !lanca || d !== hoje();
+  document.getElementById("novo").hidden = !lanca || !podeNoDia(d);
+  document.getElementById("novo").textContent = d === hoje() ? "+ Registrar perda ou sobra" : `+ Registrar perda ou sobra de ${dataBR(d).slice(0, 5)}`;
   const lista = document.getElementById("lista");
   lista.innerHTML = itens.length ? "" : `<p class="suave">Nada registrado neste dia.</p>`;
   for (const r of itens) {
@@ -140,7 +149,7 @@ async function mostrar() {
       <div class="info"><span class="prod">${esc(r.produto)} · ${esc(qtd(r))}</span>
         <span><span class="selo ${r.destino === "lixo" ? "alerta" : "pendente"}" style="margin-left:0">${esc(DESTINOS[r.destino])}</span> ${esc(MOTIVOS[r.motivo])}</span>
         ${r.obs ? `<span class="suave">${esc(r.obs)}</span>` : ""}
-        <span class="suave">${esc(r.setor)} · ${esc(r.registradoPor)} às ${esc(r.hora)}</span>
+        <span class="suave">${esc(r.setor)} · ${esc(r.registradoPor)} às ${esc(r.hora)}${depois(r)}</span>
         ${r.cancelamento ? `<span class="suave">Cancelado por ${esc(r.cancelamento.registradoPor)}: ${esc(r.cancelamento.motivo)}</span>` : ""}
       </div>`;
     if (!r.cancelamento && podeCancelar && (d === hoje() || eu.papel === "dona")) {
@@ -170,7 +179,7 @@ const botoes = (id, obj, classe = "") => `<div class="opcoes ${classe}" id="${id
 function abrir() {
   const sel = { unidade: "unidade", motivo: null, destino: null, setor: eu.setor === "Produção" ? "Panificadora" : eu.setor === "Confeitaria" ? "Confeitaria" : "Balcão" };
   let urlFoto = null;
-  folha.innerHTML = `<h2>Registrar perda ou sobra</h2>
+  folha.innerHTML = `<h2>Registrar perda ou sobra${campoDia.value !== hoje() ? ` de ${dataBR(campoDia.value)}` : ""}</h2>
     <label class="rot" for="f-prod">Produto</label>
     <input type="text" id="f-prod" list="produtos" placeholder="Ex.: Pão de queijo" autocomplete="off">
     <div class="duas">
@@ -214,8 +223,9 @@ function abrir() {
     if (sel.destino === "lixo" && !urlFoto) return (erro.textContent = "Para o lixo, tire a foto do produto.");
     e.target.disabled = true;
     try {
-      const d = hoje();
-      const base = { data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() };
+      const d = campoDia.value;
+      if (!podeNoDia(d)) throw new Error("dia");
+      const base = { ...atrasado(d), data: d, mes: d.slice(0, 7), hora: agora(), registradoPor: eu.nome, registradoPorUid: eu.uid, criadoEm: new Date().toISOString() };
       const fotoId = urlFoto ? await acrescentar("perdas_fotos", { ...base, foto: urlFoto }) : null;
       if (fotoId) cache[fotoId] = Promise.resolve(urlFoto);
       await acrescentar("perdas", { ...base, tipo: "perda", produto, quantidade, unidade: sel.unidade, motivo: sel.motivo, destino: sel.destino,
