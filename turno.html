@@ -17,6 +17,7 @@
   <div class="cartao"><h2 id="ola"></h2><p class="suave" id="data"></p></div>
   <div id="teste"></div>
   <div id="aviso-notas" hidden></div>
+  <div id="aviso-producao" hidden></div>
   <div id="aviso-celular" hidden></div>
   <div class="cartao" id="enc-hoje" hidden style="border-left:4px solid var(--laranja)"></div>
   <div id="secoes" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -111,7 +112,21 @@ if (pode.editarNotas(eu) || pode.verPainel(eu)) {
   rodar(); setInterval(rodar, 10 * 60 * 1000);
 }
 // Aviso no celular (notificação) para quem cuida das notas.
-if (pode.editarNotas(eu) && !modoTeste) import("./js/avisocelular.js?v=3").then((m) => m.desenharCartao(document.getElementById("aviso-celular"), eu)).catch(() => {});
+// Produção do dia sem registro (Daiane, 07/12/2026: tem que estar lançada até as 15h).
+const daProducao = ["Produção", "Confeitaria"].includes(eu.setor);
+if ((daProducao || eu.papel === "dona") && !modoTeste) (async () => {
+  const regs = await listar("producao", "data", hoje()).catch(() => null); if (!regs) return;
+  const canc = new Set(regs.filter((r) => r.tipo === "cancelamento").map((r) => r.refId));
+  if (regs.some((r) => r.tipo === "producao" && !canc.has(r.id))) return;
+  const h = new Date().toTimeString().slice(0, 5); if (h < "10:00") return;
+  const el = document.getElementById("aviso-producao"), atrasou = h >= "15:00";
+  el.className = "cartao"; el.style.borderLeft = `4px solid var(${atrasou ? "--alerta" : "--laranja"})`;
+  el.innerHTML = `<h2 style="margin:0 0 4px">${atrasou ? "⚠ Produção de hoje NÃO registrada" : "🍞 Produção de hoje ainda não registrada"}</h2>
+    <p class="suave" style="margin:0 0 8px">${atrasou ? "Passou das 15h e não tem nenhum lançamento hoje." : "Tem que estar lançada até as 15h."}</p>
+    ${daProducao ? `<a class="botao principal" href="producao-dia.html" style="text-align:center">Lançar a produção agora</a>` : `<a href="producao-dia.html">Ver Produção do dia</a>`}`;
+  el.hidden = false;
+})();
+if ((pode.editarNotas(eu) || daProducao) && !modoTeste) import("./js/avisocelular.js?v=4").then((m) => m.desenharCartao(document.getElementById("aviso-celular"), eu)).catch(() => {});
 </script>
 </body>
 </html>

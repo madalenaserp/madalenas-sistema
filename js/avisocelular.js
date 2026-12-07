@@ -54,7 +54,7 @@ export function desenharCartao(el, eu) {
   el.className = "cartao";
   el.innerHTML = ehIphone && !instalado
     ? `<h2 style="margin:0 0 4px">🔔 Avisos no celular</h2><p class="suave" style="margin:0">No iPhone, o aviso só chega com o sistema instalado: no Safari, toque em <b>Compartilhar</b> → <b>Adicionar à Tela de Início</b>. Depois abra pelo ícone e ative aqui.</p>`
-    : `<h2 style="margin:0 0 4px">🔔 Avisos no celular</h2><p class="suave" style="margin:0 0 8px">Receba um aviso às 14h e às 18h quando tiver nota de empresa sem foto.</p>
+    : `<h2 style="margin:0 0 4px">🔔 Avisos no celular</h2><p class="suave" style="margin:0 0 8px">${["Produção", "Confeitaria"].includes(eu.setor) ? "Receba um aviso às 15h se a produção do dia ainda não foi registrada." : "Receba um aviso às 14h e às 18h quando tiver nota de empresa sem foto."}</p>
        <button class="botao principal" type="button" style="width:100%;text-align:center">Receber avisos neste celular</button><p class="suave" id="ac-msg" style="margin:6px 0 0"></p>`;
   const b = el.querySelector("button");
   if (b) b.onclick = async () => {

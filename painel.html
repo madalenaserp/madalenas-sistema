@@ -151,6 +151,11 @@ async function mostrar() {
   const faltam = await import("./js/avisonotas.js?v=1").then((m) => m.faltamNotas(campoDia.value)).catch(() => ({ manha: [], tarde: [], respondidas: [] }));
   const notaFaltou = [...faltam.manha.map((e) => `${e} <span class="suave">(compra da manhã: sem foto e sem resposta)</span>`), ...faltam.tarde.map((e) => `${e} <span class="suave">(compra da tarde: sem foto e sem resposta)</span>`),
     ...faltam.respondidas.map((r) => `${r.empresa} <span class="suave">(${r.registradoPor} marcou "não comprou ${r.periodo === "manha" ? "de manhã" : "à tarde"}" às ${r.hora})</span>`)];
+  // Produção registrada até as 15h? (Daiane, 07/12/2026)
+  const prodHoras = prod.map((r) => r.hora || "").sort();
+  const agoraH = new Date().toTimeString().slice(0, 5), passou15 = campoDia.value < hoje() || agoraH >= "15:00";
+  const prodAtraso = !prodHoras.length ? (passou15 ? ["Nenhum lançamento de produção neste dia"] : [])
+    : prodHoras[0] > "15:00" ? [`Primeiro lançamento só às ${prodHoras[0]} (o combinado é até 15h)`] : [];
   const notaSemValor = notas.filter((n) => n.valor == null).map((n) => `${n.empresa} <span class="suave">(foto às ${n.hora})</span>`);
   const mes6 = new Date(campoDia.value); mes6.setMonth(mes6.getMonth() - 6);
   const cobs = await listarEntre("cobrancas", "mes", mes6.toISOString().slice(0, 7), campoDia.value.slice(0, 7)).catch(() => []);
@@ -200,6 +205,7 @@ async function mostrar() {
     bloco("Empresas com pagamento atrasado", atrasadas, "alerta") +
     bloco("Pedidos das empresas sem separar", pedSemSep, "pendente") +
     bloco("Pedido sem nota assinada", pedSemNota, "alerta") +
+    bloco("Produção não registrada até 15h", prodAtraso, "alerta") +
     bloco("Nota de empresa sem foto (aviso das 14h e do fechamento)", notaFaltou, "alerta") +
     bloco("Nota de empresa sem valor", notaSemValor, "alerta") +
     bloco("Notas das empresas com pendência", notasAtencao, "alerta") +

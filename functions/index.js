@@ -168,3 +168,29 @@ exports.testarAviso = onCall({ region: "southamerica-east1", maxInstances: 2 }, 
   console.log("testarAviso", { celulares: tokens.length, enviados: r.successCount, erros: r.responses.filter((x) => !x.success).map((x) => x.error?.code) });
   return { celulares: tokens.length, enviados: r.successCount };
 });
+
+// ===== Produção do dia sem registro (Daiane, 07/12/2026: "até as 15h"; o Daniel tem esquecido) =====
+// 15h: avisa quem é da produção. 16h: se continuar sem, avisa a Daiane.
+async function temProducaoHoje() {
+  const regs = (await admin.firestore().collection("producao").where("data", "==", hojeSP()).get()).docs.map((x) => ({ id: x.id, ...x.data() }));
+  const canc = new Set(regs.filter((r) => r.tipo === "cancelamento").map((r) => r.refId));
+  return regs.some((r) => r.tipo === "producao" && !canc.has(r.id));
+}
+async function celularesDe(filtro) {
+  const db = admin.firestore();
+  const uids = (await db.collection("usuarios").get()).docs.filter((u) => { const x = u.data(); return x.ativo !== false && filtro(x); }).map((u) => u.id);
+  const cel = [];
+  for (let i = 0; i < uids.length; i += 30) cel.push(...(await db.collection("celulares").where("uid", "in", uids.slice(i, i + 30)).get()).docs.map((x) => x.id));
+  return cel;
+}
+async function avisarProducao(paraDona) {
+  if (await temProducaoHoje()) return console.log("avisoProducao", paraDona ? "dona" : "producao", "já registrada");
+  const tokens = await celularesDe((x) => paraDona ? x.papel === "dona" : ["Produção", "Confeitaria"].includes(x.setor) && x.papel !== "gestor");
+  if (!tokens.length) return console.log("avisoProducao", paraDona ? "dona" : "producao", "sem celular ativado");
+  const r = await admin.messaging().sendEachForMulticast({ tokens, ...(paraDona
+    ? mensagem("⚠ Produção sem registro", "Já passou das 16h e a produção de hoje não foi lançada no sistema.", "producao-dia.html", "producao-dona", 3600)
+    : mensagem("🍞 Lançar a produção de hoje", "Já são 15h e a produção do dia ainda não foi registrada. Lance agora em Produção do dia.", "producao-dia.html", "producao", 3600)) });
+  console.log("avisoProducao", paraDona ? "dona" : "producao", { enviados: r.successCount, falhas: r.failureCount });
+}
+exports.avisoProducao = onSchedule({ ...AGENDA, schedule: "0 15 * * *" }, () => avisarProducao(false));
+exports.avisoProducaoDona = onSchedule({ ...AGENDA, schedule: "0 16 * * *" }, () => avisarProducao(true));
