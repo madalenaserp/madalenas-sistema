@@ -125,7 +125,7 @@ async function faltamNoPeriodo(periodo) {
 async function celularesDaEquipe() {
   const db = admin.firestore();
   const usuarios = (await db.collection("usuarios").get()).docs
-    .filter((u) => { const x = u.data(); return x.ativo !== false && (["dona", "lider"].includes(x.papel) || (x.setor === "Caixa" && x.papel !== "gestor")); })
+    .filter((u) => { const x = u.data(); return x.ativo !== false && (["dona", "lider"].includes(x.papel) || ((x.setor === "Caixa" || x.nome === "Fabrícia") && x.papel !== "gestor")); })
     .map((u) => u.id);
   const cel = [];
   for (let i = 0; i < usuarios.length; i += 30) {

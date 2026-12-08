@@ -38,7 +38,7 @@
 <script type="module" src="js/marca.js"></script>
 <script type="module">
 import { exigirUsuario, DOMINIO } from "./js/sessao.js";
-import { EQUIPE, pode } from "./js/equipe.js";
+import { EQUIPE, SETORES, pode } from "./js/equipe.js";
 import { firebase } from "./js/firebase.js";
 import { firebaseConfig } from "./js/config.js";
 
@@ -84,6 +84,17 @@ async function carregar() {
         s.value = u.acessoEstoque || "total";
         s.onchange = async () => { await f.fs.updateDoc(f.fs.doc(f.db, "usuarios", u.uid), { acessoEstoque: s.value }); carregar(); };
         linha.append(s);
+      }
+      // Setor: muda as telas que a pessoa vê (ex.: Fabrícia do Caixa para o Balcão, 08/12/2026).
+      if (u.ativo !== false && !["dona", "gestor"].includes(u.papel)) {
+        const st = document.createElement("select");
+        st.title = "Setor: muda as telas que a pessoa vê";
+        st.innerHTML = [...new Set([...SETORES, u.setor].filter(Boolean))].map((x) => `<option value="${x}">Setor: ${x}</option>`).join("");
+        st.value = u.setor || "";
+        const certo = EQUIPE.find((p) => p.nome === u.nome)?.setor;
+        if (certo && certo !== u.setor) st.style.borderColor = "var(--alerta)";
+        st.onchange = async () => { await f.fs.updateDoc(f.fs.doc(f.db, "usuarios", u.uid), { setor: st.value }); carregar(); };
+        linha.append(st);
       }
       if (u.ativo !== false && !u.trocarSenha) {
         const t = document.createElement("button");

@@ -10,7 +10,7 @@ const PADRAO = [
   { nome: "Daiane", usuario: "daiane", setor: "Gestão", papel: "dona" },
   { nome: "Fábio", usuario: "fabio", setor: "Gestão", papel: "gestor" },
   { nome: "Dara", usuario: "dara", setor: "Caixa", papel: "lider" },
-  { nome: "Fabrícia", usuario: "fabricia", setor: "Caixa", papel: "equipe" },
+  { nome: "Fabrícia", usuario: "fabricia", setor: "Balcão", papel: "equipe" },
   { nome: "Jéssica", usuario: "jessica", setor: "Balcão", papel: "lider" },
   { nome: "Natália", usuario: "natalia", setor: "Balcão", papel: "equipe" },
   { nome: "Flávia", usuario: "flavia", setor: "Balcão", papel: "equipe" },
@@ -48,6 +48,8 @@ export const EQUIPE_DO_TURNO = EQUIPE.filter((p) => p.setor !== "Gestão");
 
 // O que cada função pode fazer.
 export const LIVRO_EXTRA = ["Flávia"];
+// Notas das empresas além do caixa e das líderes (Daiane, 08/12/2026: Fabrícia fica com as telas do balcão e continua com as notas da manhã).
+export const NOTAS_EXTRA = ["Fabrícia"];
 export const pode = {
   marcarPresenca: (u) => ["dona", "lider"].includes(u?.papel),
   verPainel: (u) => ["dona", "gestor"].includes(u?.papel),
@@ -66,8 +68,8 @@ export const pode = {
   montarEscala: (u) => u?.papel === "dona",
   // Consumo da equipe: quem está no caixa registra; líderes e gestão também.
   // Notas das empresas: caixa lança; líderes conferem; gestão acompanha.
-  notasEmpresas: (u) => ["dona", "gestor", "lider"].includes(u?.papel) || u?.setor === "Caixa",
-  editarNotas: (u) => ["dona", "lider"].includes(u?.papel) || u?.setor === "Caixa",
+  notasEmpresas: (u) => ["dona", "gestor", "lider"].includes(u?.papel) || u?.setor === "Caixa" || NOTAS_EXTRA.includes(u?.nome),
+  editarNotas: (u) => ["dona", "lider"].includes(u?.papel) || u?.setor === "Caixa" || (u?.papel !== "gestor" && NOTAS_EXTRA.includes(u?.nome)),
   // Produção: a equipe da produção e da confeitaria lança; a Daiane também; o Fábio só vê.
   producao: (u) => ["dona", "gestor"].includes(u?.papel) || ["Produção", "Confeitaria"].includes(u?.setor),
   // Toda a equipe vê a produção do dia (para conferir o que chegou no balcão); só a produção lança (Daiane, 16/11/2026).

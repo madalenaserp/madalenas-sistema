@@ -85,9 +85,11 @@ service cloud.firestore {
     }
 
     // Notas das empresas: caixa e líderes mandam a foto da nota assinada; conferir e anular só líderes e gestão.
+    // Notas: também a Fabrícia, que é do balcão (Daiane, 08/12/2026). Igual ao NOTAS_EXTRA de js/equipe.js.
+    function notasExtra() { return edita() && perfil().nome in ["Fabrícia"]; }
     match /notas/{id} {
-      allow read: if caixaOuLider();
-      allow create: if caixaOuLiderEdita() && request.resource.data.registradoPorUid == request.auth.uid && (
+      allow read: if caixaOuLider() || notasExtra();
+      allow create: if (caixaOuLiderEdita() || notasExtra()) && request.resource.data.registradoPorUid == request.auth.uid && (
            request.resource.data.tipo in ["nota", "pedido", "separado"]
         || (request.resource.data.tipo in ["conferido", "cancelado"] && papel(["dona", "lider"]))
         || (request.resource.data.tipo == "foto" && papel(["dona"]) && request.resource.data.refId is string && request.resource.data.fotoIds is list && request.resource.data.fotoIds.size() <= 10)
@@ -181,8 +183,8 @@ service cloud.firestore {
     }
 
     match /notas_fotos/{id} {
-      allow read: if caixaOuLider();
-      allow create: if caixaOuLiderEdita() && request.resource.data.registradoPorUid == request.auth.uid
+      allow read: if caixaOuLider() || notasExtra();
+      allow create: if (caixaOuLiderEdita() || notasExtra()) && request.resource.data.registradoPorUid == request.auth.uid
         && request.resource.data.foto is string && request.resource.data.foto.size() < 1000000;
       allow update, delete: if false;
     }
