@@ -73,7 +73,7 @@ import { pode, EQUIPE } from "./js/equipe.js";
 import { acrescentar, listar, listarEntre, ler } from "./js/db.js";
 import { ultimasCompras, custoDaFicha } from "./js/custos.js";
 import { carregarListaInsumos } from "./js/insumos.js";
-import { PRODUTOS_PRODUCAO as PRODUTOS, UNIDADES, chaveProduto } from "./js/produtos.js";
+import { PRODUTOS_PRODUCAO as PRODUTOS, UNIDADES, chaveProduto, juntarFamilias } from "./js/produtos.js";
 
 const eu = await exigirUsuario();
 if (!pode.verProducao(eu)) location.href = "turno.html";
@@ -113,7 +113,12 @@ function validos(regs, tipo) {
 // Junta produzido e perdido por produto (mesmo nome e mesma unidade).
 function comparar(lotes, perdas) {
   const t = {};
-  const linha = (r) => (t[chaveProduto(r.produto, r.unidade)] ||= { produto: r.produto, unidade: r.unidade, feito: 0, perdido: 0, lixo: 0 });
+  const alias = juntarFamilias(lotes, perdas);
+  const nomePerda = Object.fromEntries(perdas.map((r) => [chaveProduto(r.produto, r.unidade), r.produto]));
+  const linha = (r) => { const k0 = chaveProduto(r.produto, r.unidade), k = alias[k0] || k0;
+    const l = (t[k] ||= { produto: alias[k0] ? nomePerda[k] : r.produto, unidade: r.unidade, feito: 0, perdido: 0, lixo: 0, chaves: [], inclui: [] });
+    if (!l.chaves.includes(k0)) { l.chaves.push(k0); if (alias[k0]) l.inclui.push(r.produto); }
+    return l; };
   for (const r of lotes) linha(r).feito += Number(r.quantidade) || 0;
   for (const r of perdas) { const l = linha(r); l.perdido += Number(r.quantidade) || 0; if (r.destino === "lixo") l.lixo += Number(r.quantidade) || 0; }
   return Object.values(t).map((l) => ({ ...l, sobra: l.perdido - l.lixo, pct: l.feito ? (l.perdido / l.feito) * 100 : null }));
@@ -142,7 +147,7 @@ function tabela(linhas, antes = null, rs = null) {
   const tot = linhas.reduce((t, l) => ({ feito: t.feito + l.feito, lixo: t.lixo + l.lixo, sobra: t.sobra + l.sobra }), { feito: 0, lixo: 0, sobra: 0 });
   return `<table class="mes"><tr><th>Produto</th><th class="n">Feito</th><th class="n">Lixo</th><th class="n">Sobrou</th><th class="n">%</th></tr>
     ${linhas.sort((a, b) => (b.pct ?? 999) - (a.pct ?? 999) || b.perdido - a.perdido || b.feito - a.feito).map((l) => { const k = chaveProduto(l.produto, l.unidade), ant = antes?.[k];
-      return `<tr data-prod="${esc(k)}" style="cursor:pointer"><td><b>${esc(l.produto)}</b> <span class="suave">(${esc(l.unidade)})</span>${antes ? `<br><span class="suave" style="font-size:12px">semana passada: ${ant == null ? "—" : `${Math.round(ant)}%`}</span>` : ""}</td>
+      return `<tr data-prod="${esc(k)}" style="cursor:pointer"><td><b>${esc(l.produto)}</b> <span class="suave">(${esc(l.unidade)})</span>${l.inclui?.length ? `<br><span class="suave" style="font-size:12px">soma: ${esc(l.inclui.join(", "))}</span>` : ""}${antes ? `<br><span class="suave" style="font-size:12px">semana passada: ${ant == null ? "—" : `${Math.round(ant)}%`}</span>` : ""}</td>
       <td class="n">${n(l.feito)}</td><td class="n ${l.lixo ? "ruim" : ""}">${l.lixo ? n(l.lixo) : "·"}</td><td class="n">${l.sobra ? n(l.sobra) : "·"}</td>
       <td class="n ${l.pct >= 10 || l.pct == null ? "ruim" : ""}">${l.pct == null ? "—" : `${Math.round(l.pct)}%`}</td></tr>`; }).join("")}
     <tr><td><b>Total</b></td><td class="n"><b>${n(tot.feito)}</b></td><td class="n"><b>${n(tot.lixo)}</b></td><td class="n"><b>${n(tot.sobra)}</b></td><td></td></tr></table>
@@ -167,11 +172,12 @@ async function mostrar() {
   const comp = document.getElementById("comparar");
   comp.hidden = !ok.length && !perdas.length;
   const [antes, rs] = await Promise.all([pctsDoDia(semanaAntes(d)).catch(() => null), custoPorProduto()]);
-  comp.innerHTML = `<h2 style="margin:0 0 6px">Quadro do dia</h2><p class="suave" style="margin:0 0 6px;font-size:13px">Toque num produto para ver quem lançou.</p>${tabela(comparar(ok, perdas), antes, rs)}`;
+  const linhasDia = comparar(ok, perdas);
+  comp.innerHTML = `<h2 style="margin:0 0 6px">Quadro do dia</h2><p class="suave" style="margin:0 0 6px;font-size:13px">Toque num produto para ver quem lançou.</p>${tabela([...linhasDia], antes, rs)}`;
   // Toque no produto: os lançamentos dele (produção e perdas) logo abaixo da linha.
   comp.querySelectorAll("[data-prod]").forEach((tr) => (tr.onclick = () => {
     const ja = tr.nextElementSibling?.classList.contains("det"); comp.querySelectorAll("tr.det").forEach((x) => x.remove()); if (ja) return;
-    const k = tr.dataset.prod, eh = (r) => chaveProduto(r.produto, r.unidade) === k;
+    const k = tr.dataset.prod, ch = linhasDia.find((l) => chaveProduto(l.produto, l.unidade) === k)?.chaves || [k], eh = (r) => ch.includes(chaveProduto(r.produto, r.unidade));
     const DEST = { lixo: "lixo", promocao: "promoção", equipe: "equipe", doacao: "doação" };
     const itens = [...ok.filter(eh).map((r) => `🥖 ${esc(r.hora)} · fez ${esc(n(r.quantidade))} · ${esc(r.quem.join(", "))} (lançou ${esc(r.registradoPor)})`),
       ...perdas.filter(eh).map((r) => `🗑 ${esc(r.hora)} · ${esc(n(r.quantidade))} para ${esc(DEST[r.destino] || r.destino || "?")}${r.motivo ? ` · ${esc(r.motivo)}` : ""} (lançou ${esc(r.registradoPor)})${r.fotoId ? " · 📷 foto em Perdas" : ""}`)];

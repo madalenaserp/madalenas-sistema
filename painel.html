@@ -25,7 +25,7 @@ import { EQUIPE_DO_TURNO, pode } from "./js/equipe.js";
 import { listar, listarEntre, ler } from "./js/db.js";
 import { CHECKLISTS } from "./js/checklists.js";
 import { distribuir } from "./js/rodizio.js";
-import { chaveProduto } from "./js/produtos.js";
+import { chaveProduto, juntarFamilias } from "./js/produtos.js";
 import { LOCAIS, carregarListaInsumos } from "./js/insumos.js";
 import { TAREFAS_COZINHA, COZINHAS } from "./js/cozinha.js";
 import { folgasNoDia, segundaDe, somarDias } from "./js/escala.js";
@@ -96,14 +96,15 @@ async function mostrar() {
   const prodCanc = new Set(prodBruto.filter((r) => r.tipo === "cancelamento").map((r) => r.refId));
   const prod = prodBruto.filter((r) => r.tipo === "producao" && !prodCanc.has(r.id));
   const feitoPor = {};
-  for (const r of prod) feitoPor[chaveProduto(r.produto, r.unidade)] = (feitoPor[chaveProduto(r.produto, r.unidade)] || 0) + (Number(r.quantidade) || 0);
+  const familia = juntarFamilias(prod, perdas); // "Sonhos" na perda soma os "Mini sonho de ..." da produção
+  for (const r of prod) { const k = familia[chaveProduto(r.produto, r.unidade)] || chaveProduto(r.produto, r.unidade); feitoPor[k] = (feitoPor[k] || 0) + (Number(r.quantidade) || 0); }
   const perdidoPor = {}, nomeDe = {};
   for (const r of perdas) { const k = chaveProduto(r.produto, r.unidade); nomeDe[k] = `${r.produto} (${r.unidade})`; perdidoPor[k] = (perdidoPor[k] || 0) + (Number(r.quantidade) || 0); }
   const muitaPerda = Object.entries(perdidoPor).filter(([k, v]) => feitoPor[k] && v / feitoPor[k] >= 0.1)
     .map(([k, v]) => { return `${nomeDe[k]}: ${Math.round((v / feitoPor[k]) * 100)}% perdido <span class="suave">(${v} de ${feitoPor[k]})</span>`; });
   // Quadro curto: feito x perdido por produto, pior primeiro (o completo fica em Produção do dia).
   const chavesProd = [...new Set([...Object.keys(feitoPor), ...Object.keys(perdidoPor)])];
-  for (const r of prod) nomeDe[chaveProduto(r.produto, r.unidade)] ??= `${r.produto} (${r.unidade})`;
+  for (const r of prod) nomeDe[familia[chaveProduto(r.produto, r.unidade)] || chaveProduto(r.produto, r.unidade)] ??= `${r.produto} (${r.unidade})`;
   const pctDe = (k) => feitoPor[k] ? ((perdidoPor[k] || 0) / feitoPor[k]) * 100 : null;
   const quadroProd = chavesProd.length ? `<table class="mes" style="width:100%"><tr><th style="text-align:left">Produto</th><th>Feito</th><th>Perdeu</th><th>%</th></tr>${chavesProd
     .sort((x, y) => (pctDe(y) ?? 999) - (pctDe(x) ?? 999) || (perdidoPor[y] || 0) - (perdidoPor[x] || 0))

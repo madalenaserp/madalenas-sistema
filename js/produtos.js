@@ -25,3 +25,19 @@ export const PESADAS = {
   "Pão francês rústico amanteigado": 0.07, "Semi italiano amanteigado": 0.25, "Sacadura": 0.07, "Coiozinho": 1.2,
   "Hambúrguinho": 0.8, "Pão francês": 1.7, "Pão pizza": 1.5,
 };
+
+// Perda lançada com nome "de família" (ex.: "Sonhos") e produção com o nome de cada sabor (ex.: "Mini sonho de Nutella").
+// Devolve { chaveDaProducao: chaveDaPerda } para somar os sabores na linha da perda (Daiane, 08/12/2026).
+const palavras = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/)
+  .filter((w) => w && !["de", "da", "do", "das", "dos", "e", "com"].includes(w)).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
+export function juntarFamilias(producao, perdas) {
+  const prod = new Map(producao.map((r) => [chaveProduto(r.produto, r.unidade), r]));
+  const alias = {};
+  for (const r of perdas) {
+    const k = chaveProduto(r.produto, r.unidade);
+    if (prod.has(k)) continue;
+    const w = palavras(r.produto); if (!w.length) continue;
+    for (const [kp, p] of prod) if (p.unidade === r.unidade && !alias[kp] && w.every((x) => palavras(p.produto).includes(x))) alias[kp] = k;
+  }
+  return alias;
+}
