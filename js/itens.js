@@ -43,8 +43,10 @@ export function campoItens(iniciais = [], exemplo = "Ex.: mini salgados fritos")
 export const itensEmTexto = (itens) => itens.map((i) => `${i.qtd ? i.qtd + " " : ""}${i.produto}`).join("; ");
 
 // Lista em HTML, um item por linha. Pedidos antigos (só texto) quebram no ";".
-export function itensEmHtml(r) {
-  const lista = r.itens?.length ? r.itens.map((i) => `${i.qtd ? `<b>${esc(i.qtd)}</b> ` : ""}${esc(i.produto)}`)
+// precos: mostra o valor de cada item (pedidos do balcão; Daiane, 11/12/2026).
+export function itensEmHtml(r, { precos = false } = {}) {
+  const valor = (i) => precos && i.preco ? ` <span style="white-space:nowrap">· ${(Number(i.preco) * (Number(i.qtd) || 1)).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>` : "";
+  const lista = r.itens?.length ? r.itens.map((i) => `${i.qtd ? `<b>${esc(i.qtd)}</b> ` : ""}${esc(i.produto)}${valor(i)}`)
     : String(r.pedido || "").split(/;\s*/).filter(Boolean).map(esc);
   return `<ul style="margin:0;padding-left:18px">${lista.map((t) => `<li>${t}</li>`).join("")}</ul>`;
 }

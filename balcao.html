@@ -134,7 +134,7 @@ function cartao(p, posicao) {
   div.innerHTML = `
     <div class="topo"><span class="num">#${p.numero}</span><span class="onde">${esc(ondeTexto(p.onde))}</span><span class="suave">${esc(p.hora)}</span></div>
     ${p.cliente ? `<div><b>${esc(p.cliente)}</b></div>` : ""}
-    <div class="itens">${itensEmHtml(p)}</div>
+    <div class="itens">${itensEmHtml(p, { precos: true })}</div>
     ${p.obs ? `<div class="suave">Obs: ${esc(p.obs)}</div>` : ""}
     ${p.total ? `<div><b>Total: ${reais(p.total)}</b>${p.itens.some((i) => !i.preco) ? ` <span class="suave">+ itens fora do cardápio</span>` : ""}</div>` : ""}
     <div><span class="selo ${p.status === "pronto" || p.status === "entregue" ? "ok" : "pendente"}" style="margin-left:0">${selo}${p.statusPor ? ` · ${esc(p.statusPor)} às ${esc(p.statusHora)}` : ""}</span>
@@ -178,7 +178,7 @@ function imprimir(p) {
     <p class="numero">#${p.numero}</p>
     <p class="grande">${esc(ondeTexto(p.onde).toUpperCase())}</p>
     ${p.cliente ? `<p class="centro">${esc(p.cliente)}</p>` : ""}<hr>
-    <div class="pedido">${itensEmHtml(p)}</div>
+    <div class="pedido">${itensEmHtml(p, { precos: true })}</div>
     ${p.obs ? `<p>Obs: ${esc(p.obs)}</p>` : ""}<hr>
     ${p.total ? `<p><b>Total: ${reais(p.total)}</b>${p.itens.some((i) => !i.preco) ? " + itens fora do cardápio" : ""}</p>` : ""}
     <p>${p.pago ? "PAGO" : "Paga no fim"}</p>
