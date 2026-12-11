@@ -217,7 +217,7 @@ function abrirFolha() {
   // Cardápio: toca no item para somar; os escolhidos aparecem com − e + e o total.
   const qtd = new Map(); let grupo = 0;
   const desenharMenu = () => {
-    folha.querySelector("#f-menu").innerHTML = CARDAPIO[grupo].itens.map((i) => `<button type="button" data-n="${esc(i.nome)}">${esc(i.nome)}<small>${reais(i.preco)}</small>${qtd.get(i.nome) ? `<span class="qt">${qtd.get(i.nome)}</span>` : ""}</button>`).join("");
+    folha.querySelector("#f-menu").innerHTML = CARDAPIO[grupo].itens.map((i) => `<button type="button" data-n="${esc(i.nome)}">${esc(i.nome)}<small>${i.preco ? reais(i.preco) : "preço a definir"}</small>${qtd.get(i.nome) ? `<span class="qt">${qtd.get(i.nome)}</span>` : ""}</button>`).join("");
     const box = folha.querySelector("#f-escolhidos");
     const lista = [...qtd].filter(([, q]) => q > 0);
     box.hidden = !lista.length;
