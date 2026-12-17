@@ -14,7 +14,7 @@ const PADRAO = [
   { nome: "Jéssica", usuario: "jessica", setor: "Balcão", papel: "lider" },
   { nome: "Natália", usuario: "natalia", setor: "Balcão", papel: "equipe" },
   { nome: "Flávia", usuario: "flavia", setor: "Balcão", papel: "equipe" },
-  { nome: "Lucas", usuario: "lucas", setor: "Balcão", papel: "equipe" },
+  { nome: "Lucas", usuario: "lucas", setor: "Balcão", papel: "lider" },
   { nome: "Maurina", usuario: "maurina", setor: "Balcão", papel: "equipe" },
   { nome: "Ana Clésia", usuario: "anaclesia", setor: "Lanches", papel: "equipe" },
   { nome: "Maria Helena", usuario: "mariahelena", setor: "Lanches", papel: "equipe" },

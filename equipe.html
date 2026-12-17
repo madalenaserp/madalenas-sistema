@@ -85,6 +85,17 @@ async function carregar() {
         s.onchange = async () => { await f.fs.updateDoc(f.fs.doc(f.db, "usuarios", u.uid), { acessoEstoque: s.value }); carregar(); };
         linha.append(s);
       }
+      // Papel: Equipe ou Líder (ex.: Lucas passa a fazer o mesmo que Dara e Jéssica, 17/12/2026).
+      if (u.ativo !== false && ["equipe", "lider"].includes(u.papel)) {
+        const pp = document.createElement("select");
+        pp.title = "Papel: o Líder tem todos os acessos da Dara e da Jéssica";
+        pp.innerHTML = `<option value="equipe">Papel: Equipe</option><option value="lider">Papel: Líder</option>`;
+        pp.value = u.papel;
+        const certoP = EQUIPE.find((p) => p.nome === u.nome)?.papel;
+        if (["equipe", "lider"].includes(certoP) && certoP !== u.papel) pp.style.borderColor = "var(--alerta)";
+        pp.onchange = async () => { if (!confirm(`Mudar ${u.nome} para ${pp.value === "lider" ? "Líder" : "Equipe"}?`)) { pp.value = u.papel; return; } await f.fs.updateDoc(f.fs.doc(f.db, "usuarios", u.uid), { papel: pp.value }); carregar(); };
+        linha.append(pp);
+      }
       // Setor: muda as telas que a pessoa vê (ex.: Fabrícia do Caixa para o Balcão, 08/12/2026).
       if (u.ativo !== false && !["dona", "gestor"].includes(u.papel)) {
         const st = document.createElement("select");
