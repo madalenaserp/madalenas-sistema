@@ -313,6 +313,7 @@ function imprimir(lista) {
   if (!lista.length) return alert("Nenhuma encomenda para imprimir nesta aba.");
   document.getElementById("impressao").innerHTML = lista.map(cupom).join("");
   window.print();
+  import("./js/imprimir.js").then((m) => m.avisoImpressao(document.querySelector(".barra-impr"))).catch(() => {});
 }
 
 async function registrar(e, dados) {

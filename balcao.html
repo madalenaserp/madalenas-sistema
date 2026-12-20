@@ -185,6 +185,7 @@ function imprimir(p) {
     <p>Pedido às ${esc(p.hora)} · ${dataBR(p.data)} · por ${esc(p.registradoPor)}</p>
   </div>`;
   window.print();
+  import("./js/imprimir.js").then((m) => m.avisoImpressao(document.querySelector("main > *"))).catch(() => {});
 }
 
 /* ---------- Novo pedido ---------- */
