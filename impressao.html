@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Madalena's · Imprimir</title>
+<meta name="theme-color" content="#2c180e">
+<link rel="icon" href="icone.png"><link rel="stylesheet" href="estilo.css">
+<style>
+  /* Página só para imprimir no iPhone (o iOS às vezes não abre a impressão dentro das telas; Daiane, 20/12/2026). */
+  .barra { display:flex; gap:8px; padding:12px 16px; }
+  .barra > * { flex:1; text-align:center; }
+  #folhas { background:#fff; margin:0 16px 24px; padding:8px; border:1px solid var(--linha); border-radius:10px; font-family:Arial, sans-serif; color:#000; }
+  #folhas .cupom { border-bottom:1px dashed #999; padding:6px 0 10px; }
+  #folhas h1 { font-size:18px; text-align:center; margin:0; }
+  #folhas .centro { text-align:center; } #folhas .grande, #folhas .numero { font-size:18px; font-weight:700; }
+  #folhas hr { border:none; border-top:1px dashed #000; margin:6px 0; } #folhas p { margin:3px 0; }
+  #folhas .pedido { font-size:17px; font-weight:700; } #folhas .pedido ul { margin:0; padding-left:18px; }
+  @media print {
+    @page { size:80mm auto; margin:0; }
+    body { background:#fff !important; }
+    .barra, .dica { display:none !important; }
+    #folhas { border:none; margin:0 4mm 0 14mm; padding:2mm 0 6mm; width:58mm; font-size:12pt; line-height:1.25; }
+    #folhas .cupom { border:none; page-break-after:always; break-after:page; }
+    #folhas .cupom:last-child { page-break-after:auto; break-after:auto; }
+    #folhas h1 { font-size:15pt; } #folhas .grande, #folhas .numero { font-size:15pt; } #folhas .pedido { font-size:14pt; }
+  }
+</style>
+</head>
+<body>
+<div class="barra"><a class="botao" id="voltar" href="javascript:history.back()">← Voltar</a><button class="botao principal" id="imprimir">🖨 Imprimir</button></div>
+<p class="suave dica" style="margin:0 16px 8px;font-size:13px">Se a janela de imprimir não abrir, toque em <b>Compartilhar</b> (o quadrado com a seta) e depois em <b>Imprimir</b>.</p>
+<div id="folhas"></div>
+<script>
+  var html = ""; try { html = localStorage.getItem("madalenas.impressao") || ""; } catch (e) {}
+  document.getElementById("folhas").innerHTML = html || '<p>Nada para imprimir. Volte e toque em Imprimir de novo.</p>';
+  document.getElementById("imprimir").onclick = function () { window.print(); };
+</script>
+</body>
+</html>

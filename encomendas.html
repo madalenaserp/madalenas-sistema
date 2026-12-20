@@ -90,6 +90,7 @@ import { exigirUsuario, hoje, dataBR } from "./js/sessao.js";
 import { pode } from "./js/equipe.js";
 import { acrescentar, listarEntre } from "./js/db.js";
 import { campoItens, itensEmTexto, itensEmHtml } from "./js/itens.js";
+import { imprimirCupons } from "./js/imprimir.js";
 
 const eu = await exigirUsuario();
 const leitura = pode.somenteLeitura(eu); // o Fábio só vê
@@ -304,16 +305,19 @@ function cupom(e) {
     <div class="pedido">${itensEmHtml(e)}</div>
     ${e.obs ? `<p>Obs: ${esc(e.obs)}</p>` : ""}<hr>
     ${e.valor ? `<p>Total: ${reais(e.valor)}</p><p>Sinal: ${reais(e.sinal)}</p><p class="grande">${falta > 0 ? `Falta: ${reais(falta)}` : "PAGO"}</p><hr>` : ""}
-    <p>Anotada por ${esc(e.anotadoPor)} em ${dataBR(e.criadoEm.slice(0, 10))}</p>
-    ${e.edicoes?.length ? `<p><b>PEDIDO ALTERADO</b> por ${esc(e.edicoes.at(-1).registradoPor)} em ${dataBR(e.edicoes.at(-1).criadoEm.slice(0, 10))}</p>` : e.editadaDe ? `<p><b>PEDIDO ALTERADO</b> (${esc(e.editadaDe)})</p>` : ""}
+    <p>Anotada por ${esc(e.anotadoPor || e.registradoPor || "")}${e.criadoEm ? ` em ${dataBR(e.criadoEm.slice(0, 10))}` : ""}</p>
+    ${e.edicoes?.length ? `<p><b>PEDIDO ALTERADO</b> por ${esc(e.edicoes.at(-1).registradoPor)}${e.edicoes.at(-1).criadoEm ? ` em ${dataBR(e.edicoes.at(-1).criadoEm.slice(0, 10))}` : ""}</p>` : e.editadaDe ? `<p><b>PEDIDO ALTERADO</b> (${esc(e.editadaDe)})</p>` : ""}
     <p>Impresso em ${dataBR(hoje())} ${agora()} por ${esc(eu.nome)}</p>
   </div>`;
 }
 function imprimir(lista) {
-  if (!lista.length) return alert("Nenhuma encomenda para imprimir nesta aba.");
-  document.getElementById("impressao").innerHTML = lista.map(cupom).join("");
-  window.print();
-  import("./js/imprimir.js").then((m) => m.avisoImpressao(document.querySelector(".barra-impr"))).catch(() => {});
+  if (!lista.length) return alert("Nenhuma encomenda em aberto para imprimir nesta aba (as já entregues não saem).");
+  // Uma encomenda com dado estranho não pode travar a impressão das outras (Daiane, 20/12/2026: "não abre").
+  const erros = [];
+  const html = lista.map((e) => { try { return cupom(e); } catch (err) { erros.push(e.cliente || "?"); console.error(err); window.Sentry?.captureException?.(err); return ""; } }).join("");
+  if (!html) return alert(`Não consegui montar a impressão (${erros.join(", ")}). Mande um print para o Claude.`);
+  if (erros.length) alert(`Vou imprimir as outras; não consegui montar: ${erros.join(", ")}.`);
+  imprimirCupons(html);
 }
 
 async function registrar(e, dados) {

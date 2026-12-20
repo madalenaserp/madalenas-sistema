@@ -83,6 +83,7 @@ import { exigirUsuario, hoje, dataBR } from "./js/sessao.js";
 import { pode } from "./js/equipe.js";
 import { acrescentar, listar } from "./js/db.js";
 import { campoItens, itensEmTexto, itensEmHtml } from "./js/itens.js";
+import { imprimirCupons } from "./js/imprimir.js";
 import { CARDAPIO, reais } from "./js/cardapio.js?v=3";
 
 const eu = await exigirUsuario();
@@ -173,7 +174,7 @@ async function registrar(p, dados) {
 }
 
 function imprimir(p) {
-  document.getElementById("impressao").innerHTML = `<div class="cupom">
+  imprimirCupons(`<div class="cupom">
     <h1>MADALENA'S</h1><p class="centro">PEDIDO DO BALCÃO</p><hr>
     <p class="numero">#${p.numero}</p>
     <p class="grande">${esc(ondeTexto(p.onde).toUpperCase())}</p>
@@ -183,9 +184,7 @@ function imprimir(p) {
     ${p.total ? `<p><b>Total: ${reais(p.total)}</b>${p.itens.some((i) => !i.preco) ? " + itens fora do cardápio" : ""}</p>` : ""}
     <p>${p.pago ? "PAGO" : "Paga no fim"}</p>
     <p>Pedido às ${esc(p.hora)} · ${dataBR(p.data)} · por ${esc(p.registradoPor)}</p>
-  </div>`;
-  window.print();
-  import("./js/imprimir.js").then((m) => m.avisoImpressao(document.querySelector("main > *"))).catch(() => {});
+  </div>`);
 }
 
 /* ---------- Novo pedido ---------- */
