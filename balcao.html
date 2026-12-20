@@ -184,7 +184,7 @@ function imprimir(p) {
     ${p.total ? `<p><b>Total: ${reais(p.total)}</b>${p.itens.some((i) => !i.preco) ? " + itens fora do cardápio" : ""}</p>` : ""}
     <p>${p.pago ? "PAGO" : "Paga no fim"}</p>
     <p>Pedido às ${esc(p.hora)} · ${dataBR(p.data)} · por ${esc(p.registradoPor)}</p>
-  </div>`);
+  </div>`, { paginaNoIphone: eu.papel === "dona" });
 }
 
 /* ---------- Novo pedido ---------- */

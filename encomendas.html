@@ -77,7 +77,7 @@
     <p class="suave" style="margin:4px 0 0;font-size:13px">Procura em todas as encomendas desde 01/11/2026, inclusive entregues, canceladas e de dias que já passaram.</p></div>
   <div class="cartao" id="resumo"></div>
   <button class="botao principal" id="nova">+ Anotar encomenda</button>
-  <div class="barra-impr"><button id="imprimir-lista">🖨 Imprimir todas desta aba</button></div>
+  <div class="barra-impr" style="gap:8px"><button id="imprimir-a4" hidden>📄 Folha A4 (lista)</button><button id="imprimir-lista">🖨 Imprimir todas desta aba</button></div>
   <div id="lista" style="display:flex;flex-direction:column;gap:8px"></div>
 </main>
 
@@ -90,7 +90,7 @@ import { exigirUsuario, hoje, dataBR } from "./js/sessao.js";
 import { pode } from "./js/equipe.js";
 import { acrescentar, listarEntre } from "./js/db.js";
 import { campoItens, itensEmTexto, itensEmHtml } from "./js/itens.js";
-import { imprimirCupons } from "./js/imprimir.js";
+import { imprimirCupons, imprimirA4 } from "./js/imprimir.js";
 
 const eu = await exigirUsuario();
 const leitura = pode.somenteLeitura(eu); // o Fábio só vê
@@ -317,7 +317,7 @@ function imprimir(lista) {
   const html = lista.map((e) => { try { return cupom(e); } catch (err) { erros.push(e.cliente || "?"); console.error(err); window.Sentry?.captureException?.(err); return ""; } }).join("");
   if (!html) return alert(`Não consegui montar a impressão (${erros.join(", ")}). Mande um print para o Claude.`);
   if (erros.length) alert(`Vou imprimir as outras; não consegui montar: ${erros.join(", ")}.`);
-  imprimirCupons(html);
+  imprimirCupons(html, { paginaNoIphone: eu.papel === "dona" });
 }
 
 async function registrar(e, dados) {
@@ -443,6 +443,19 @@ abas.onclick = (ev) => { const v = ev.target.closest("button")?.dataset.aba; if 
 document.getElementById("nova").onclick = abrirFolha;
 if (leitura) document.getElementById("nova").hidden = true;
 document.getElementById("imprimir-lista").onclick = () => imprimir(ultimaLista);
+// Folha A4 com a lista da aba: SÓ a Daiane, na impressora normal (Daiane, 20/12/2026). As meninas continuam só com cupom.
+document.getElementById("imprimir-a4").hidden = eu.papel !== "dona";
+document.getElementById("imprimir-a4").onclick = () => {
+  const l = [...ultimaLista].sort((a, b) => (a.dataEntrega + (a.horaEntrega || "")).localeCompare(b.dataEntrega + (b.horaEntrega || "")));
+  if (!l.length) return alert("Nenhuma encomenda em aberto nesta aba.");
+  const nomeAba = document.querySelector('#abas [aria-pressed="true"]')?.textContent || "";
+  const linhas = l.map((e) => { const falta = (Number(e.valor) || 0) - (Number(e.sinal) || 0);
+    return `<tr><td>${dataBR(e.dataEntrega).slice(0, 5)}<br><b>${esc(e.horaEntrega || "")}</b></td><td><b>${esc(e.cliente)}</b>${e.telefone ? `<br>${esc(e.telefone)}` : ""}</td>
+      <td>${itensEmHtml(e)}${e.obs ? `<div>Obs: ${esc(e.obs)}</div>` : ""}</td><td>${esc(e.unidade || "")}<br>${e.retirada === "entrega" ? "<b>ENTREGA</b>" : "Retira"}</td>
+      <td class="n">${e.valor ? `${reais(e.valor)}<br>sinal ${reais(e.sinal)}<br><b>${falta > 0 ? `falta ${reais(falta)}` : "PAGO"}</b>` : "—"}</td><td class="marca"></td><td class="marca"></td></tr>`; }).join("");
+  imprimirA4(`<h2>Encomendas · ${esc(nomeAba)} (${l.length})</h2><table class="a4"><tr><th>Dia</th><th>Cliente</th><th>Pedido</th><th>Onde</th><th class="n">Valor</th><th>Pronto</th><th>Entregue</th></tr>${linhas}</table>
+    <p style="font-size:11px">Impresso em ${dataBR(hoje())} ${agora()} por ${esc(eu.nome)}</p>`);
+};
 mostrar();
 </script>
 </body>
