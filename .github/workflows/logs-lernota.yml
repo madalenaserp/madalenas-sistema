@@ -10,6 +10,6 @@ jobs:
         run: |
           printf '%s' "$CHAVE" > "$RUNNER_TEMP/c.json"
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/c.json" --quiet
-          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="lernota" AND timestamp>="2026-12-20T00:00:00Z"' --project madalenas-sistema --limit 80 --format='value(timestamp,severity,httpRequest.status,httpRequest.latency)' | cut -c1-120
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="lernota" AND timestamp>="2026-12-23T00:00:00Z"' --project madalenas-sistema --limit 80 --format='value(timestamp,severity,httpRequest.status,httpRequest.latency,textPayload)' | grep -v -E "R\\$|[0-9]+,[0-9]{2}" | cut -c1-200
           echo "--- erros ---"
-          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="lernota" AND severity>=WARNING AND timestamp>="2026-12-20T00:00:00Z"' --project madalenas-sistema --limit 20 --format='value(timestamp,severity,textPayload)' | grep -v -E "R\\$|[0-9]+,[0-9]{2}" | cut -c1-200
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="lernota" AND severity>=WARNING AND timestamp>="2026-12-23T00:00:00Z"' --project madalenas-sistema --limit 20 --format='value(timestamp,severity,textPayload)' | grep -v -E "R\\$|[0-9]+,[0-9]{2}" | cut -c1-200
