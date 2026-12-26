@@ -138,16 +138,18 @@ function menorParaIA(dataUrl) {
         const cols = new Array(w0).fill(0), rows = new Array(h0).fill(0);
         for (let y = 0; y < h0; y++) for (let x = 0; x < w0; x++) if (lum[y * w0 + x] >= lim) { cols[x]++; rows[y]++; }
         const faixa = (arr, min) => { const a = arr.findIndex((v) => v >= min), b = arr.length - 1 - [...arr].reverse().findIndex((v) => v >= min); return a < 0 ? [0, arr.length - 1] : [a, b]; };
-        let [xa, xb] = faixa(cols, Math.max(...cols) * 0.45), [ya, yb] = faixa(rows, Math.max(...rows) * 0.35);
-        if (xb - xa < w0 * 0.25 || yb - ya < h0 * 0.25) { xa = 0; ya = 0; xb = w0 - 1; yb = h0 - 1; }
-        const m = 6; xa = Math.max(0, xa - m); ya = Math.max(0, ya - m); xb = Math.min(w0 - 1, xb + m); yb = Math.min(h0 - 1, yb + m);
+        // Recorte só nas bordas bem escuras (mesa): com sombra no papel, o recorte antigo (45%) cortava o começo das linhas
+        // e a IA lia "NCES" no lugar de "PAO FRANCES", com quantidade e preço zerados (TECMAR 26/12/2026). Na dúvida, foto inteira.
+        let [xa, xb] = faixa(cols, Math.max(...cols) * 0.12), [ya, yb] = faixa(rows, Math.max(...rows) * 0.12);
+        if (xb - xa < w0 * 0.5 || yb - ya < h0 * 0.5) { xa = 0; ya = 0; xb = w0 - 1; yb = h0 - 1; }
+        const m = Math.round(w0 * 0.06); xa = Math.max(0, xa - m); ya = Math.max(0, ya - m); xb = Math.min(w0 - 1, xb + m); yb = Math.min(h0 - 1, yb + m);
         // 2) recorte em até 1400 px no lado maior, cinza, JPEG
         const sx = xa / e0, sy = ya / e0, sw = (xb - xa + 1) / e0, sh = (yb - ya + 1) / e0;
-        const e = Math.min(1.6, 1400 / Math.max(sw, sh));
+        const e = Math.min(1.6, 1600 / Math.max(sw, sh));
         const c = document.createElement("canvas"); c.width = Math.round(sw * e); c.height = Math.round(sh * e);
         const x = c.getContext("2d"); x.filter = "grayscale(1) contrast(1.25)"; x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
         let url = c.toDataURL("image/jpeg", 0.7);
-        if (url.length > 260000) url = c.toDataURL("image/jpeg", 0.55);
+        if (url.length > 400000) url = c.toDataURL("image/jpeg", 0.55);
         c.width = c.height = 0; ok(url);
       } catch { ok(dataUrl); }
     };
